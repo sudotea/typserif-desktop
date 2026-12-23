@@ -423,7 +423,7 @@ export async function refreshEntries() {
   await browseTo(app.currentDir);
 }
 
-export type ServerFeature = "drawings" | "references" | "fonts" | "renames" | "drawing-scenes" | "file-replace";
+export type ServerFeature = "drawings" | "references" | "fonts" | "renames" | "drawing-scenes" | "file-replace" | "teams" | "content-tools";
 
 export function serverHas(feature: ServerFeature) {
   return app.account !== null && app.serverFeatures.includes(feature);
@@ -435,11 +435,22 @@ async function refreshServerFeatures() {
 }
 
 export async function refreshAccount() {
+export async function confirmServerHas(feature: ServerFeature): Promise<boolean> {
+  if (!serverHas(feature)) await refreshServerFeatures();
+  return serverHas(feature);
+}
+
+async function loadCloudDrawings(folder: string | null | "shared"): Promise<CloudDocument[]> {
+  if (app.serverFeatures.length === 0) await refreshServerFeatures();
+  return serverHas("drawings") ? listCloudDrawings(folder) : [];
+}
+
   try {
-    app.account = await api.cloudAccount();
-    if (app.account) {
-      await refreshServerFeatures();
-      fetchCustomThemes().then(updateCustomThemes, () => {});
+    const account = await api.cloudAccount();
+    if (account) await refreshServerFeatures();
+    app.account = account;
+    if (account) {
+      void showAccountLook();
       await refreshCloudSpaces();
       await refreshCloudProjects();
     } else {
@@ -496,47 +507,80 @@ function applyCloudSnapshot(snapshot: CloudSnapshot) {
 }
 
 export async function refreshCloud() {
+async function loadCloudSnapshot(folder: string | null | "shared"): Promise<CloudSnapshot> {
+  if (folder === "shared") {
+    const [shared, drawings] = await Promise.all([api.cloudListShared(), loadCloudDrawings("shared")]);
+    return { folders: [], documents: shared.documents, drawings, projects: shared.projects, files: [] };
+  }
+  const [folders, documents, projects, files, drawings] = await Promise.all([
+    api.cloudListFolders(),
+    api.cloudListDocuments(folder),
+    api.cloudListProjects(),
+    api.cloudListFiles(folder),
+    loadCloudDrawings(folder),
+  ]);
+  return { folders, documents, drawings, projects, files };
+}
+
+async function savedCloudSnapshot(cacheKey: string): Promise<CloudSnapshot | null> {
+  try {
+    const saved = await api.getCloudCache(cacheKey);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadLinkedItems(isLatest: () => boolean) {
+  const [documents, projects] = await Promise.all([
+    api.cloudLinkedDocuments().catch(() => []),
+    api.cloudLinkedProjects().catch(() => []),
+  ]);
+  if (!isLatest()) return;
+  app.linkedDocuments = documents;
+  app.linkedProjects = projects;
+}
+
+let lastCloudRequest = 0;
+let shownCloudKey: string | null = null;
+
   if (!app.account) return;
 
-  app.cloudLoading = true;
+  const request = ++lastCloudRequest;
+  const isLatest = () => request === lastCloudRequest;
   const cacheKey = cloudCacheKey();
 
-  try {
-    app.linkedDocuments = await api.cloudLinkedDocuments().catch(() => []);
-    app.linkedProjects = await api.cloudLinkedProjects().catch(() => []);
+  app.cloudLoading = true;
+  const linkedItems = loadLinkedItems(isLatest);
+  const loading = loadCloudSnapshot(app.cloudFolder).then(
+    (snapshot) => ({ snapshot, error: null }),
+    (error: unknown) => ({ snapshot: null, error }),
+  );
 
-    let snapshot: CloudSnapshot;
-    if (app.cloudFolder === "shared") {
-      const [shared, drawings] = await Promise.all([api.cloudListShared(), (serverHas("drawings") ? listCloudDrawings("shared") : Promise.resolve([]))]);
-      snapshot = { folders: [], documents: shared.documents, drawings, projects: shared.projects, files: [] };
-    } else {
-      const [folders, documents, projects, files, drawings] = await Promise.all([
-        api.cloudListFolders(),
-        api.cloudListDocuments(app.cloudFolder),
-        api.cloudListProjects(),
-        api.cloudListFiles(app.cloudFolder),
-        serverHas("drawings") ? listCloudDrawings(app.cloudFolder) : Promise.resolve([]),
-      ]);
-      snapshot = { folders, documents, drawings, projects, files };
+  if (shownCloudKey !== cacheKey) {
+    const saved = await savedCloudSnapshot(cacheKey);
+    if (saved && isLatest()) {
+      applyCloudSnapshot(saved);
+      shownCloudKey = cacheKey;
     }
 
     applyCloudSnapshot(snapshot);
     app.cloudOffline = false;
+  const { snapshot, error } = await loading;
+  await linkedItems;
+  if (!isLatest()) return;
+
+  if (snapshot) {
     api.saveCloudCache(cacheKey, JSON.stringify(snapshot)).catch(() => {});
-  } catch (error) {
-    const cached = await api.getCloudCache(cacheKey).catch(() => null);
-    if (cached) {
-      applyCloudSnapshot(JSON.parse(cached));
-      app.cloudOffline = true;
-    } else {
-      setError(error);
-    }
-  } finally {
-    app.cloudLoading = false;
+  } else if (shownCloudKey === cacheKey) {
+    app.cloudOffline = true;
+  } else {
+    setError(error);
   }
 }
 
 export function cloudBreadcrumbs(): CloudFolder[] {
+  app.cloudLoading = false;
   if (app.cloudFolder === "shared" || app.cloudFolder === null) return [];
 
   const byId = new Map(app.cloudFolderTree.map((folder) => [folder.id, folder]));

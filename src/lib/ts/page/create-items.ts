@@ -1,6 +1,6 @@
 import type { CreateOption } from "#lib/ts/menu-actions";
 import type { DocumentLanguage } from "#lib/ts/document-language";
-import { app, serverHas } from "#lib/ts/state.svelte";
+import { app, confirmServerHas, setError } from "#lib/ts/state.svelte";
 import { dialogs, type Dialog } from "./dialogs.svelte";
 import { convertDocuments, importZip } from "./entry-actions";
 import { importFiles } from "./target-actions";
@@ -34,12 +34,17 @@ const projectItem = (kind: "new-project" | "new-cloud-project"): CreateOption =>
   run: () => openDialog({ kind }),
 });
 
+async function openCloudDrawingDialog() {
+  if (await confirmServerHas("drawings")) openDialog({ kind: "new-drawing", cloud: true });
+  else setError("Could not confirm that your Typserif server supports drawings. Check the connection or update the server.");
+}
+
 const drawingItem = (cloud: boolean): CreateOption => ({
   label: "Drawing",
   description: "Excalidraw sketch",
   icon: "mdi:draw",
   color: "text-orange-500",
-  run: () => openDialog({ kind: "new-drawing", cloud }),
+  run: () => (cloud ? openCloudDrawingDialog() : openDialog({ kind: "new-drawing", cloud })),
 });
 
 const folderItem = (kind: "new-folder" | "new-cloud-folder"): CreateOption => ({
@@ -95,7 +100,7 @@ export function cloudCreateItems(): CreateOption[] {
     documentItem("new-cloud-document"),
     latexItem("new-cloud-document"),
     projectItem("new-cloud-project"),
-    ...(serverHas("drawings") ? [drawingItem(true)] : []),
+    drawingItem(true),
     folderItem("new-cloud-folder"),
   ];
 }
