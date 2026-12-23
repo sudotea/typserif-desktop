@@ -50,3 +50,14 @@ export function pagePicture(svg: string): Promise<string> {
   cache.set(svg, picture);
   return picture;
 }
+
+export async function smallPicture(source: string): Promise<string> {
+  const image = await loadImage(source);
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context || image.naturalWidth <= IMAGE_WIDTH) return source;
+  canvas.width = IMAGE_WIDTH;
+  canvas.height = Math.max(1, Math.round((IMAGE_WIDTH * image.naturalHeight) / image.naturalWidth));
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL(source.startsWith("data:image/jpeg") ? "image/jpeg" : "image/png");
+}

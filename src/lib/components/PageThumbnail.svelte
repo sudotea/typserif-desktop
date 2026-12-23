@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
   import MarkdownThumbnail from "./markdown/MarkdownThumbnail.svelte";
+  import type { CardImageLoader } from "#lib/ts/markdown-card-images";
   import { pagePicture } from "#lib/ts/thumbnail-image";
 
   interface Props {
@@ -8,6 +9,7 @@
     name: string;
     fallbackIcon: string;
     fallbackClass?: string;
+    loadImage?: CardImageLoader;
   }
 
   let {
@@ -15,6 +17,7 @@
     name,
     fallbackIcon,
     fallbackClass = "bg-[var(--color-accent-soft)] text-[var(--color-accent)]",
+    loadImage,
   }: Props = $props();
 
   let pageSource = $state<string | null>(null);
@@ -40,7 +43,7 @@
   class="pointer-events-none relative flex min-h-40 w-full flex-grow items-center justify-center overflow-hidden border-b border-[var(--color-line)] bg-[var(--color-surface-muted)]"
 >
   {#if markdown.trim()}
-    <MarkdownThumbnail content={markdown} />
+    <MarkdownThumbnail content={markdown} {loadImage} />
   {:else if thumbnail?.kind === "svg" && source}
     <div class="absolute inset-0 flex items-start justify-center bg-white">
       <img src={source} alt={name} class="h-auto w-full" draggable="false" decoding="async" />

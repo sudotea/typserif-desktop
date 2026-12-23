@@ -66,3 +66,16 @@ export function renderMarkdown(source: string, resolveImage: ImageResolver): str
   });
   return sanitizeHtml(parser.parse(source, { async: false }));
 }
+
+export function imageLinks(source: string): string[] {
+  const links = new Set<string>();
+  const parser = new Marked({
+    gfm: true,
+    async: false,
+    walkTokens(token) {
+      if (token.type === "image") links.add(token.href);
+    },
+  });
+  parser.parse(source, { async: false });
+  return [...links];
+}

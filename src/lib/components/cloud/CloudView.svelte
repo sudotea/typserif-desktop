@@ -11,6 +11,7 @@
   import { EntrySelection } from "#lib/ts/selection/entry-selection.svelte";
   import { ItemDrag } from "#lib/ts/selection/item-drag.svelte";
   import { cloudImagePreview } from "#lib/ts/cloud-image-previews";
+  import { cloudCardImages, type CardImageLoader } from "#lib/ts/markdown-card-images";
   import { isMarkdownPath } from "#lib/ts/editor/file-kind";
   import { cloudMarkdownPreview } from "#lib/ts/cloud-markdown-previews";
   import type { CloudFile, CloudFolder } from "#lib/ts/api";
@@ -118,6 +119,7 @@
   $effect(() => writeStoredPreference(VIEW_MODE_KEY, viewMode));
 
   $effect(() => {
+  const cardImages = new Map<string, CardImageLoader>();
     if (app.account) untrack(() => {
       refreshCloud();
       loadTags();
@@ -243,6 +245,7 @@
     if (!file) return;
     const isMarkdown = isMarkdownPath(file.name);
     if (!isMarkdown && !file.mime_type.startsWith("image/")) return;
+    if (isMarkdown) cardImages.set(file.id, cloudCardImages(file));
     const data = await (isMarkdown ? cloudMarkdownPreview(file.id) : cloudImagePreview(file.id)).catch(() => null);
     if (data) filePreviews[file.id] = { kind: isMarkdown ? "markdown" : "image", data };
   }
@@ -432,6 +435,7 @@
             {#each tileEntries as entry (entry.key)}
               <CloudTileCard
                 {entry}
+                loadImage={filePreviews[entry.id] && cardImages.get(entry.id)}
                 thumbnail={thumbnailFor(entry)}
                 onvisible={loadFilePreview}
                 onmenu={showMenu}

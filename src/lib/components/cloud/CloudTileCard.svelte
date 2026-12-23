@@ -2,6 +2,7 @@
   import Icon from "@iconify/svelte";
   import TagChips from "./TagChips.svelte";
   import { fileIcon, formatShortDate, isFontName, type CloudEntry } from "#lib/ts/cloud-entries";
+  import type { CardImageLoader } from "#lib/ts/markdown-card-images";
   import type { ItemSelection } from "#lib/ts/selection/entry-selection.svelte";
   import SelectCheckbox from "../drive/SelectCheckbox.svelte";
   import CloudSyncBadge from "./CloudSyncBadge.svelte";
@@ -11,12 +12,13 @@
   interface Props {
     entry: CloudEntry;
     thumbnail: { kind: string; data: string } | null;
+    loadImage?: CardImageLoader;
     onvisible: (entry: CloudEntry) => void;
     onmenu: (entry: CloudEntry, x: number, y: number) => void;
     selection?: ItemSelection;
   }
 
-  let { entry, thumbnail, onvisible, onmenu, selection }: Props = $props();
+  let { entry, thumbnail, loadImage, onvisible, onmenu, selection }: Props = $props();
 
   const isDocument = $derived(entry.kind === "document" || entry.kind === "drawing");
   const placeholderIcon = $derived(entry.kind === "drawing" ? "mdi:draw" : isDocument ? "ph:file-text" : fileIcon(entry.name));
@@ -54,6 +56,7 @@
   <div class="relative flex flex-grow flex-col">
     <PageThumbnail
       {thumbnail}
+      {loadImage}
       name={entry.name}
       fallbackIcon={placeholderIcon}
       fallbackClass={isDocument

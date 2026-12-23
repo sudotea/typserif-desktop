@@ -6,6 +6,7 @@
   import SelectCheckbox from "../drive/SelectCheckbox.svelte";
   import DeviceTagChips from "./DeviceTagChips.svelte";
   import { entryIcon, formatDate, relativeTime, syncLabel } from "#lib/ts/local-entries";
+  import { localCardImages } from "#lib/ts/markdown-card-images";
   import { formatSize } from "#lib/ts/file-size";
   import PageThumbnail from "../PageThumbnail.svelte";
   import LocalStarButton from "./LocalStarButton.svelte";
@@ -22,6 +23,8 @@
   }
 
   let { entry, location, thumbnail, actions, onactivate, oncontextmenu, selection }: Props = $props();
+
+  const loadImage = $derived(localCardImages(entry.path));
 
   const details = $derived.by(() => {
     if (location) return location;
@@ -55,6 +58,7 @@
   <div class="relative flex flex-grow flex-col">
     <PageThumbnail
       {thumbnail}
+      {loadImage}
       name={entry.name}
       fallbackIcon={entryIcon(entry)}
       fallbackClass={entry.kind === "document"
