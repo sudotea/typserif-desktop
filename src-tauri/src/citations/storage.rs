@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::Store;
 
-const ZOTERO_SETTING: &str = "zotero";
+pub const ZOTERO_SETTING: &str = "zotero";
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct ZoteroAccount {
@@ -43,30 +43,19 @@ fn sync_from_row(row: &rusqlite::Row) -> rusqlite::Result<CitationSync> {
 
 impl Store {
     pub fn zotero_account(&self) -> Result<Option<ZoteroAccount>, String> {
-        let raw: Option<String> = self.with(|connection| {
-            connection
-                .query_row("SELECT value FROM settings WHERE key = ?1", params![ZOTERO_SETTING], |row| row.get(0))
-                .optional()
-        })?;
-        Ok(raw.and_then(|raw| serde_json::from_str(&raw).ok()))
+        let account = self.setting(ZOTERO_SETTING)?.and_then(|raw| serde_json::from_str::<ZoteroAccount>(&raw).ok());
+        Ok(account.map(|account| ZoteroAccount { api_key: self.secrets().reveal(account.api_key), ..account }))
     }
 
     pub fn save_zotero_account(&self, account: &ZoteroAccount) -> Result<(), String> {
-        let raw = serde_json::to_string(account).map_err(|e| e.to_string())?;
-        self.with(|connection| {
-            connection.execute(
-                "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                params![ZOTERO_SETTING, raw],
-            )?;
-            Ok(())
-        })
+        let stored = ZoteroAccount { api_key: self.secrets().protect(ZOTERO_SETTING, &account.api_key), ..account.clone() };
+        self.save_setting(ZOTERO_SETTING, &serde_json::to_string(&stored).map_err(|error| error.to_string())?)
     }
 
     pub fn forget_zotero_account(&self) -> Result<(), String> {
-        self.with(|connection| {
-            connection.execute("DELETE FROM settings WHERE key = ?1", params![ZOTERO_SETTING])?;
-            Ok(())
-        })
+        self.forget_setting(ZOTERO_SETTING)?;
+        self.secrets().forget_name(ZOTERO_SETTING);
+        Ok(())
     }
 
     pub fn citation_syncs(&self, target_path: &str) -> Result<Vec<CitationSync>, String> {

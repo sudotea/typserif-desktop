@@ -1,5 +1,5 @@
 pub mod account_commands;
-mod accounts;
+pub mod accounts;
 pub mod commands;
 pub mod context;
 mod file_rules;

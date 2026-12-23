@@ -8,7 +8,7 @@ use super::context::GitContext;
 use super::file_rules::FileRules;
 use super::remote::{ssh, Provider, RemoteRepo, SshAccess};
 use super::repo_url::RepoUrl;
-use crate::db::Store;
+use crate::db::{Store, MARKER};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnapshotEntry {
@@ -161,6 +161,18 @@ impl GitLink {
 }
 
 impl Store {
+    pub fn protect_link_token(&self, stored: Option<&str>, token: &str) -> String {
+        let known_name = stored.and_then(|stored| stored.strip_prefix(MARKER)).map(str::to_string);
+        let name = known_name.unwrap_or_else(|| format!("git-link:{:x}", chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()));
+        self.secrets().protect(&name, token)
+    }
+
+    pub fn stored_link_token(&self, project_path: &str) -> Result<Option<String>, String> {
+        self.with(|connection| {
+            connection.query_row("SELECT token FROM git_links WHERE project_path = ?1", params![project_path], |row| row.get(0)).optional().map(Option::flatten)
+        })
+    }
+
     pub fn git_link(&self, project_path: &str) -> Result<Option<GitLink>, String> {
         let row = self.with(|connection| {
             connection
@@ -171,7 +183,8 @@ impl Store {
                 )
                 .optional()
         })?;
-        row.map(LinkRow::into_link).transpose()
+        let link = row.map(LinkRow::into_link).transpose()?;
+        Ok(link.map(|link| GitLink { token: link.token.map(|token| self.secrets().reveal(token)), ..link }))
     }
 
     pub fn git_linked_paths(&self) -> Result<Vec<String>, String> {
@@ -183,6 +196,11 @@ impl Store {
     }
 
     pub fn save_git_link(&self, link: &GitLink) -> Result<(), String> {
+        let previous = self.stored_link_token(&link.project_path)?;
+        let token = link.token.as_deref().map(|token| self.protect_link_token(previous.as_deref(), token));
+        if let Some(unused) = previous.filter(|_| token.is_none()) {
+            self.secrets().forget(&unused);
+        }
         self.with(|connection| {
             connection.execute(
                 &format!(
@@ -197,7 +215,7 @@ impl Store {
                     link.url.text,
                     link.branch,
                     link.folder,
-                    link.token,
+                    token,
                     link.uses_account,
                     link.excluded_paths.join("\n"),
                     link.base_commit,
@@ -213,6 +231,9 @@ impl Store {
     }
 
     pub fn delete_git_link(&self, project_path: &str) -> Result<(), String> {
+        if let Some(token) = self.stored_link_token(project_path)? {
+            self.secrets().forget(&token);
+        }
         self.with(|connection| {
             connection.execute("DELETE FROM git_link_files WHERE project_path = ?1", params![project_path])?;
             connection.execute("DELETE FROM git_links WHERE project_path = ?1", params![project_path])

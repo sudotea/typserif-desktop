@@ -27,7 +27,7 @@ pub fn app_info() -> AppInfo {
 
 #[tauri::command]
 pub fn get_settings(app: AppHandle, store: State<'_, Store>) -> Result<Settings, String> {
-    load_settings(&app, &store)
+    load_settings(&app, &store).map(Settings::for_page)
 }
 
 #[tauri::command]
@@ -65,5 +65,5 @@ pub fn update_settings(
     }
     save_settings(&store, &settings)?;
     app.state::<BackgroundSync>().set_enabled(&app, settings.background_sync);
-    Ok(settings)
+    Ok(settings.for_page())
 }
