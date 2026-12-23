@@ -58,7 +58,7 @@ export async function refreshOpenDataTables(): Promise<boolean> {
   const target = app.target;
   if (!target || refreshing || !usesLinkedCopies()) return false;
   refreshing = true;
-  const updated = await refreshLinkedCopies(workspaceDataFiles(target)).catch(() => []);
+  const updated = await refreshLinkedCopies(workspaceDataFiles(target)).catch((): string[] => []);
   refreshing = false;
   if (updated.length === 0 || app.target?.path !== target.path) return false;
   if (app.activePath && updated.includes(app.activePath) && !app.dirty) await openFile(app.activePath);
