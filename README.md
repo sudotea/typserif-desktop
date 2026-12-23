@@ -423,6 +423,12 @@ On Arch, `packaging/arch/PKGBUILD` builds and installs a native package via `mak
 Typserif Desktop is built on the work of many open-source projects and services:
 
 - [Typst](https://typst.app/) and its open-source [compiler](https://github.com/typst/typst), which turns documents into PDF, PNG, SVG and HTML (Apache License 2.0). Thanks to the Typst team and contributors for making it possible to build tools like this.
+## Contributors
+
+Thanks to everyone who has contributed to Typserif Desktop:
+
+- [nikhilweee](https://github.com/nikhilweee)
+
 - The authors of the packages and templates on [Typst Universe](https://typst.app/universe), which Typserif Desktop downloads and offers as templates.
 - [tinymist](https://github.com/Myriad-Dreamin/tinymist) for language server features such as completions and hover help.
 - [MiTeX](https://github.com/mitex-rs/mitex) for rendering LaTeX documents with Typst.
