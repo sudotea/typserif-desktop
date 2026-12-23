@@ -6,8 +6,11 @@
   import PromptModal from "#lib/components/PromptModal.svelte";
   import VersionTimeline from "./VersionTimeline.svelte";
   import VersionDiffView from "./VersionDiffView.svelte";
+  import VersionPagesView from "./VersionPagesView.svelte";
   import PersonAvatar from "./PersonAvatar.svelte";
   import { reviewSessionStore } from "#lib/ts/review/session";
+  import { app } from "#lib/ts/state.svelte";
+  import { pagesOfText, type ComparisonView } from "#lib/ts/review/version-pages";
   import { diffLines, summarize } from "#lib/ts/review/line-diff";
   import {
     fetchVersions,
@@ -30,6 +33,7 @@
   let selected = $state<DocumentVersion | null>(null);
   let compareTarget = $state<CompareTarget>("previous");
   let showUnchanged = $state(false);
+  let comparisonView = $state<ComparisonView>("text");
   let loading = $state(true);
   let errorMessage = $state("");
   let confirmRestore = $state(false);
@@ -49,6 +53,16 @@
   });
 
   let changeSummary = $derived(summarize(diff));
+
+  function pages(text: string | null) {
+    return async () => (text === null ? [] : pagesOfText(app.activePath ?? "", text));
+  }
+
+  let sides = $derived(
+    compareTarget === "current"
+      ? { before: selected?.content ?? null, after: session.text.toString(), beforeLabel: "This version", afterLabel: "Current document" }
+      : { before: previousVersion?.content ?? null, after: selected?.content ?? null, beforeLabel: "Version before", afterLabel: "This version" },
+  );
 
   async function load() {
     loading = true;
@@ -160,6 +174,10 @@
           <div class="ml-auto flex items-center gap-3">
             <span class="text-xs font-semibold text-emerald-600">+{changeSummary.added}</span>
             <span class="text-xs font-semibold text-rose-600">-{changeSummary.removed}</span>
+            <select bind:value={comparisonView} aria-label="Show changes as" class="field field-sm w-auto">
+              <option value="text">Text</option>
+              <option value="pages">Pages</option>
+            </select>
             <select
               bind:value={compareTarget}
               aria-label="Compare with"
@@ -168,13 +186,21 @@
               <option value="previous">Changes in this version</option>
               <option value="current">Compare with current document</option>
             </select>
-            <label class="flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
-              <input type="checkbox" bind:checked={showUnchanged} />
-              Show all lines
-            </label>
+            {#if comparisonView === "text"}
+              <label class="flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
+                <input type="checkbox" bind:checked={showUnchanged} />
+                Show all lines
+              </label>
+            {/if}
           </div>
         </div>
-        <VersionDiffView lines={diff} {showUnchanged} />
+        {#if comparisonView === "pages"}
+          {#key `${selected.id}:${compareTarget}`}
+            <VersionPagesView loadBefore={pages(sides.before)} loadAfter={pages(sides.after)} beforeLabel={sides.beforeLabel} afterLabel={sides.afterLabel} />
+          {/key}
+        {:else}
+          <VersionDiffView lines={diff} {showUnchanged} />
+        {/if}
       {/if}
     </main>
 

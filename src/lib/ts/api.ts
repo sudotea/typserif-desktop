@@ -240,6 +240,44 @@ export const readTargetFile = (path: string, file: string) =>
 export const writeTargetFile = (path: string, file: string, content: string) =>
   invoke<void>("write_target_file", { path, file, content });
 
+export interface FileVersion {
+  id: number;
+  kind: "auto" | "original" | "manual" | "restore";
+  label: string | null;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export const fileVersions = (path: string, file: string) => invoke<FileVersion[]>("file_versions", { path, file });
+
+export const filesWithHistory = (path: string) =>
+  invoke<{ path: string; exists: boolean }[]>("files_with_history", { path });
+
+export const fileVersionText = (id: number) => invoke<string>("file_version_text", { id });
+
+export const saveFileVersion = (path: string, file: string, content: string, restored: boolean) =>
+  invoke<void>("save_file_version", { path, file, content, restored });
+
+export const nameFileVersion = (id: number, label: string) => invoke<void>("name_file_version", { id, label });
+
+export interface PageRequest {
+  entrypoint?: string;
+  overrides?: Record<string, string>;
+  removed?: string[];
+}
+
+export const renderTargetPages = (path: string, { entrypoint, overrides = {}, removed = [] }: PageRequest) =>
+  invoke<string[]>("render_target_pages", { path, entrypoint: entrypoint ?? null, overrides, removed });
+
+export interface BatchRowExport {
+  entrypoint: string | null;
+  values: Record<string, string>;
+  folder: string;
+  fileName: string;
+}
+
+export const exportBatchRow = (path: string, row: BatchRowExport) => invoke<void>("export_batch_row", { path, ...row });
+
 export const writeTargetBytes = (path: string, file: string, data: string) =>
   invoke<string>("write_target_bytes", { path, file, data });
 

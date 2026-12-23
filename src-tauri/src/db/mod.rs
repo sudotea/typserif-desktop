@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
+use crate::drive::file_history;
 use crate::drive::shortcuts::Shortcut;
 use crate::drive::workspace::{ProjectMeta, Settings};
 
@@ -22,7 +23,7 @@ pub struct DocumentLink {
 
 const MAX_PREVIEWS: i64 = 30;
 
-const SCHEMA: [&str; 18] = [
+const SCHEMA: [&str; 20] = [
     "CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
@@ -145,6 +146,8 @@ const SCHEMA: [&str; 18] = [
         path TEXT NOT NULL,
         PRIMARY KEY (tag_id, path)
     )",
+    file_history::TABLE,
+    file_history::PATH_INDEX,
 ];
 
 const MIGRATIONS: [&str; 10] = [
@@ -184,6 +187,9 @@ impl Store {
         connection
             .pragma_update(None, "foreign_keys", "ON")
             .map_err(|e| e.to_string())?;
+        connection
+            .pragma_update(None, "synchronous", "NORMAL")
+            .map_err(|e| e.to_string())?;
 
         for statement in SCHEMA {
             connection.execute(statement, []).map_err(|e| e.to_string())?;
@@ -192,6 +198,7 @@ impl Store {
         for statement in MIGRATIONS {
             let _ = connection.execute(statement, []);
         }
+        let _ = file_history::remove_old_versions(&connection, chrono::Utc::now());
 
         Ok(Store {
             connection: Mutex::new(connection),
@@ -296,7 +303,7 @@ impl Store {
     }
 
     pub fn move_tracked_paths(&self, from: &str, to: &str) -> Result<(), String> {
-        const MOVES: [&str; 8] = [
+        const MOVES: [&str; 9] = [
             "UPDATE projects SET path = ?2 || substr(path, length(?1) + 1) WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
             "UPDATE base_files SET project_path = ?2 || substr(project_path, length(?1) + 1) WHERE project_path = ?1 OR substr(project_path, 1, length(?1) + 1) = ?1 || '/'",
             "UPDATE citation_syncs SET target_path = ?2 || substr(target_path, length(?1) + 1) WHERE target_path = ?1 OR substr(target_path, 1, length(?1) + 1) = ?1 || '/'",
@@ -305,6 +312,7 @@ impl Store {
             "UPDATE document_links SET path = ?2 || substr(path, length(?1) + 1) WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
             "UPDATE mirror_items SET path = ?2 || substr(path, length(?1) + 1) WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
             "UPDATE device_tag_items SET path = ?2 || substr(path, length(?1) + 1) WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
+            file_history::MOVE_PATHS,
         ];
         self.in_transaction(|connection| {
             for statement in MOVES {
@@ -312,6 +320,14 @@ impl Store {
             }
             Ok(())
         })
+    }
+
+    pub fn move_file_history(&self, from: &str, to: &str) -> Result<(), String> {
+        self.with(|connection| connection.execute(file_history::MOVE_PATHS, params![from, to])).map(|_| ())
+    }
+
+    pub fn forget_file_history(&self, path: &str) -> Result<(), String> {
+        self.with(|connection| connection.execute(file_history::FORGET_PATHS, params![path])).map(|_| ())
     }
 
     pub fn forget_tracked_paths(&self, path: &str) -> Result<(), String> {

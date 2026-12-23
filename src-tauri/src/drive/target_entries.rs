@@ -3,7 +3,10 @@ use tauri::{AppHandle, State};
 
 use crate::{
     db::Store,
-    drive::workspace::{collect_files, project_file_path, resolve_target}};
+    drive::file_history_commands::record_before_delete,
+    drive::workspace::{collect_files, project_file_path, resolve_target},
+    join_path,
+};
 
 fn project_root(app: &AppHandle, store: &Store, path: &str) -> Result<PathBuf, String> {
     let target = resolve_target(app, store, path)?;
@@ -79,6 +82,7 @@ pub fn rename_target_entry(
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     std::fs::rename(&source, &destination).map_err(|e| e.to_string())?;
+    store.move_file_history(&join_path(&path, &from), &join_path(&path, &to))?;
 
     if let Some(entrypoint) = moved_path(&meta.entrypoint, &from, &to) {
         meta.entrypoint = entrypoint;
@@ -96,8 +100,10 @@ pub fn delete_target_entries(
 ) -> Result<String, String> {
     let root = project_root(&app, &store, &path)?;
     let mut meta = store.meta(&path)?;
+    let target = resolve_target(&app, &store, &path)?;
 
     for file in &files {
+        record_before_delete(&store, &path, &target, file);
         let full = project_file_path(&root, file)?;
         if full.is_dir() {
             std::fs::remove_dir_all(&full).map_err(|e| e.to_string())?;

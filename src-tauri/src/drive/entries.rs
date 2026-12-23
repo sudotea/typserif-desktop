@@ -162,6 +162,7 @@ pub fn delete_entry(app: AppHandle, store: State<'_, Store>, path: String) -> Re
     }
     crate::cloud::mirror::records::request_delete(&store, &path, true)?;
     crate::drive::tags::forget_paths(&store, &path)?;
+    store.forget_file_history(&path)?;
     store.forget_previews(&path)
 }
 

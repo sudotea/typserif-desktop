@@ -12,6 +12,8 @@ export interface PageActionHandlers {
   openCitations: () => void;
   openGit: () => void;
   openPageSettings: () => void;
+  openFileHistory: () => void;
+  openBatchExport: () => void;
   present: () => void;
   openSpeakerView: () => void;
 }
@@ -73,6 +75,8 @@ export function buildPageActions(handlers: PageActionHandlers): SlashCommand[] {
     { id: "speaker", label: "Speaker view", description: "Present in a second window", icon: "ph:chalkboard-teacher", group: "View", keywords: ["slides", "notes", "presenter"], run: handlers.openSpeakerView },
     { id: "save", label: "Save", description: "Save and compile", icon: "ph:floppy-disk", group: "File", keywords: ["compile"], shortcut: "save", run: handlers.save },
     ...exportCommands(handlers),
+    { id: "batch-export", label: "Batch export", description: "One PDF for each row of a CSV file", icon: "ph:stack", group: "File", keywords: ["mail merge", "letters", "certificates", "csv"], run: handlers.openBatchExport },
+    { id: "file-history", label: "History on this device", description: "Look at and restore earlier saves of this file", icon: "ph:clock-counter-clockwise", group: "File", keywords: ["versions", "restore", "undo", "deleted"], run: handlers.openFileHistory },
     { id: "page-settings", label: "Page settings", description: "Paper size, margins and font", icon: "ph:file-text", group: "Tools", keywords: ["margins", "paper", "orientation"], run: handlers.openPageSettings },
     { id: "assets", label: "Images and fonts", description: "Browse and add assets", icon: "ph:images", group: "Tools", keywords: ["assets", "upload"], run: handlers.openAssets },
     { id: "citations", label: "Citations", description: "Add and manage references", icon: "ph:quotes", group: "Tools", keywords: ["bibliography", "zotero", "doi"], run: handlers.openCitations },

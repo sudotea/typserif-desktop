@@ -3,6 +3,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::db::Store;
+use crate::drive::file_history_commands::record_write;
 use crate::drive::workspace::{FileEntry, is_project_dir, is_text_file, list_files, project_file_path, read_target_files, resolve_target};
 use crate::{compile::compiler, compile::pandoc, compile::pdf_standards::PdfVariant};
 
@@ -94,7 +95,10 @@ pub fn write_target_file(
     if let Some(dir) = full.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    std::fs::write(&full, content).map_err(|e| e.to_string())
+    let before = std::fs::read(&full).ok();
+    std::fs::write(&full, &content).map_err(|e| e.to_string())?;
+    record_write(&store, &path, &target, &file, before, &content);
+    Ok(())
 }
 
 fn free_file_name(root: &std::path::Path, file: &str) -> Result<String, String> {

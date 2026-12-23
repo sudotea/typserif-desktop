@@ -6,8 +6,10 @@
   import PromptModal from "#lib/components/PromptModal.svelte";
   import VersionTimeline from "./VersionTimeline.svelte";
   import VersionDiffView from "./VersionDiffView.svelte";
+  import VersionPagesView from "./VersionPagesView.svelte";
   import PersonAvatar from "./PersonAvatar.svelte";
   import { reviewSessionStore } from "#lib/ts/review/session";
+  import { pagesOfSnapshot, type ComparisonView } from "#lib/ts/review/version-pages";
   import { diffLines, summarize } from "#lib/ts/review/line-diff";
   import { versionDay, versionKindLabels, versionTime } from "#lib/ts/review/versions";
   import {
@@ -39,6 +41,7 @@
   let otherFiles = $state<SnapshotFile[]>([]);
   let selectedPath = $state<string | null>(null);
   let showUnchanged = $state(false);
+  let comparisonView = $state<ComparisonView>("text");
   let loading = $state(true);
   let filesLoading = $state(false);
   let errorMessage = $state("");
@@ -60,6 +63,14 @@
   let selectedChange = $derived(changes.find((change) => change.path === selectedPath) ?? changes.find((change) => change.status !== "unchanged") ?? null);
   let diff = $derived(selectedChange && isTextChange(selectedChange) ? diffLines(selectedChange.before?.text ?? "", selectedChange.after?.text ?? "") : []);
   let changeSummary = $derived(summarize(diff));
+
+  function pagesOf(version: ProjectVersion | null) {
+    return async () => (version ? pagesOfSnapshot(await filesOf(version), version.entrypoint) : []);
+  }
+
+  async function currentPages() {
+    return pagesOfSnapshot(await loadCurrentFiles());
+  }
 
   async function filesOf(version: ProjectVersion) {
     const cached = versionFiles.get(version.id);
@@ -212,6 +223,10 @@
             </p>
           </div>
           <div class="ml-auto flex items-center gap-3">
+            <select bind:value={comparisonView} aria-label="Show changes as" class="field field-sm w-auto">
+              <option value="text">Text</option>
+              <option value="pages">Pages</option>
+            </select>
             <select
               bind:value={compareTarget}
               aria-label="Compare with"
@@ -220,13 +235,23 @@
               <option value="previous">Changes in this version</option>
               <option value="current">Compare with current project</option>
             </select>
-            <label class="flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
-              <input type="checkbox" bind:checked={showUnchanged} />
-              Show all lines
-            </label>
+            {#if comparisonView === "text"}
+              <label class="flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
+                <input type="checkbox" bind:checked={showUnchanged} />
+                Show all lines
+              </label>
+            {/if}
           </div>
         </div>
-        {#if filesLoading}
+        {#if comparisonView === "pages"}
+          {#key `${selected.id}:${compareTarget}`}
+            {#if compareTarget === "current"}
+              <VersionPagesView loadBefore={pagesOf(selected)} loadAfter={currentPages} beforeLabel="This version" afterLabel="Current project" />
+            {:else}
+              <VersionPagesView loadBefore={pagesOf(previousVersion)} loadAfter={pagesOf(selected)} beforeLabel="Version before" afterLabel="This version" />
+            {/if}
+          {/key}
+        {:else if filesLoading}
           <p class="flex items-center gap-2 text-sm text-[var(--color-ink-muted)]"><Icon icon="ph:circle-notch" class="animate-spin" /> Loading files...</p>
         {:else if !selectedChange}
           <p class="text-sm text-[var(--color-ink-muted)]">No files changed in this version.</p>

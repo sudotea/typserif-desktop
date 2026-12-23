@@ -3,6 +3,8 @@ pub mod drawing_images;
 pub mod drawing_inputs;
 pub mod drawings;
 pub mod entries;
+pub mod file_history;
+pub mod file_history_commands;
 pub mod find_in_files;
 pub mod image_picker;
 pub mod resources;

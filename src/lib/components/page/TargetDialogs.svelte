@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { EditorView } from "@codemirror/view";
   import AssetsModal from "#lib/components/AssetsModal.svelte";
+  import BatchExportModal from "#lib/components/BatchExportModal.svelte";
+  import FileHistoryModal from "#lib/components/review/FileHistoryModal.svelte";
   import ConfirmModal from "#lib/components/ConfirmModal.svelte";
   import NewFileModal from "#lib/components/NewFileModal.svelte";
   import PageSettingsModal from "#lib/components/PageSettingsModal.svelte";
@@ -91,6 +93,10 @@
     onopensettings={() => (dialogs.current = { kind: "settings", section: "citations" })}
     onclose={close}
   />
+{:else if dialog.kind === "file-history" && app.target}
+  <FileHistoryModal {view} onclose={close} />
+{:else if dialog.kind === "batch-export" && app.target}
+  <BatchExportModal onclose={close} />
 {:else if dialog.kind === "page-settings"}
   <PageSettingsModal view={view} onclose={close} />
 {/if}

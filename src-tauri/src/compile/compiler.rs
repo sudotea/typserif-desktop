@@ -159,6 +159,15 @@ pub fn export_svg(
     }
 }
 
+pub fn page_svgs(entrypoint: String, files: HashMap<String, Vec<u8>>) -> Result<Vec<String>, Vec<Diagnostic>> {
+    let (world, locatable) = exported_world(entrypoint, files)?;
+    let document = typst::compile::<PagedDocument>(&world)
+        .output
+        .map_err(|errors| diagnostics::collect(&world, locatable, errors))?;
+    let options = svg_options(&document);
+    Ok(document.pages().iter().map(|page| typst_svg::svg(page, &options)).collect())
+}
+
 pub fn export_html(
     entrypoint: String,
     files: HashMap<String, Vec<u8>>,

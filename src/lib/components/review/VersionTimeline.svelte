@@ -30,7 +30,7 @@
 
   let groups = $derived(groupByDay(visibleVersions));
 
-  const kindIcons = { manual: "ph:floppy-disk", auto: "ph:clock", restore: "ph:arrow-counter-clockwise" };
+  const kindIcons = { manual: "ph:floppy-disk", auto: "ph:clock", restore: "ph:arrow-counter-clockwise", original: "ph:file-text" };
 
   function editorNames(version: Version) {
     const names = version.editors.map((editor) => editor.name);
@@ -75,14 +75,16 @@
           {#if version.label}
             <p class="truncate text-xs font-medium text-[var(--color-accent)]">{version.label}</p>
           {/if}
-          <div class="flex items-center gap-2">
-            <div class="flex -space-x-1.5">
-              {#each version.editors.slice(0, 4) as editor (editor.id)}
-                <PersonAvatar person={editor} sizeClass="h-5 w-5" textClass="text-[9px]" />
-              {/each}
+          {#if version.editors.length > 0}
+            <div class="flex items-center gap-2">
+              <div class="flex -space-x-1.5">
+                {#each version.editors.slice(0, 4) as editor (editor.id)}
+                  <PersonAvatar person={editor} sizeClass="h-5 w-5" textClass="text-[9px]" />
+                {/each}
+              </div>
+              <span class="truncate text-xs text-[var(--color-ink-muted)]">{editorNames(version)}{version.via_key ? ` · via ${version.via_key}` : ''}</span>
             </div>
-            <span class="truncate text-xs text-[var(--color-ink-muted)]">{editorNames(version)}{version.via_key ? ` · via ${version.via_key}` : ''}</span>
-          </div>
+          {/if}
         </button>
       {/each}
     {:else}

@@ -34,12 +34,14 @@ export type Dialog =
   | { kind: "new-subfolder"; parent: string }
   | { kind: "rename-file"; path: string }
   | { kind: "delete-file"; paths: string[] }
-  | { kind: "login" }
-  | { kind: "settings"; section?: "citations" | "hotkeys" | "system" }
   | { kind: "new-team" }
   | { kind: "team-settings"; teamId: string }
+  | { kind: "login" }
+  | { kind: "settings"; section?: "citations" | "hotkeys" | "system" }
   | { kind: "go-to-file" }
   | { kind: "find-in-files" }
+  | { kind: "file-history" }
+  | { kind: "batch-export" }
   | { kind: "shortcuts" }
   | { kind: "citations" }
   | { kind: "assets" }

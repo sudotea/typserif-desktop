@@ -332,6 +332,8 @@
         present: () => (presentationLayout = "audience"),
         openSpeakerView: () => (presentationLayout = "speaker"),
       }),
+        openFileHistory: () => (dialogs.current = { kind: "file-history" }),
+        openBatchExport: () => (dialogs.current = { kind: "batch-export" }),
     );
 
     return () => {
@@ -476,6 +478,9 @@
                 <ReviewBar />
                 {#if $editorSettingsStore.writingGoals && (fileKind === "typst" || fileKind === "latex")}
                   <span class="flex-1"></span>
+                <button class="icon-btn icon-btn-sm" title="History on this device" aria-label="History on this device" onclick={() => (dialogs.current = { kind: "file-history" })}>
+                  <Icon icon="ph:clock-counter-clockwise" class="text-sm" />
+                </button>
                   <WritingGoal goalKey={`${app.target?.path}/${app.activePath}`} words={app.compiled?.stats.words ?? 0} />
                 {/if}
               </div>

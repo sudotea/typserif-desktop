@@ -185,7 +185,7 @@
     {/if}
 
     {#if !isTextOnlyTarget()}
-      <ExportMenu onexport={exportAs} />
+      <ExportMenu onexport={exportAs} onbatch={() => (dialogs.current = { kind: "batch-export" })} />
 
       <div class="group relative">
         <button

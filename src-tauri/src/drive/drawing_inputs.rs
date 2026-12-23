@@ -12,6 +12,7 @@ use crate::cloud::mirror::layout::{safe_name, SHARED_FOLDER, TEAMS_FOLDER};
 use crate::db::Store;
 
 const INPUT_FOLDER: &str = ".typserif-drawings/";
+const VALUES_FOLDER: &str = ".typserif-values/";
 const LOOKED_UP_FILE: &str = ".typserif-drawings.list";
 const LOOKED_UP_INPUT: &str = "typserif/drawings";
 const INPUT_SUFFIX: &str = ".drawing";
@@ -104,17 +105,24 @@ pub fn add_drawing_inputs(app: &AppHandle, store: &Store, target: &Target, files
 }
 
 pub fn sys_inputs(files: &HashMap<String, Bytes>) -> Dict {
-    let mut entries: Vec<(String, Bytes)> = files
+    let mut entries: Vec<(String, Value)> = files
+pub fn add_values(files: &mut HashMap<String, Vec<u8>>, values: HashMap<String, String>) {
+    files.extend(values.into_iter().map(|(name, value)| (format!("{VALUES_FOLDER}{name}"), value.into_bytes())));
+}
+
         .iter()
         .filter_map(|(path, data)| {
             if path == LOOKED_UP_FILE {
-                return Some((LOOKED_UP_INPUT.to_string(), data.clone()));
+                return Some((LOOKED_UP_INPUT.to_string(), Value::Bytes(data.clone())));
             }
-            path.strip_prefix(INPUT_FOLDER).map(|key| (format!("/{key}"), data.clone()))
+            if let Some(name) = path.strip_prefix(VALUES_FOLDER) {
+                return Some((name.to_string(), Value::Str(Str::from(&*String::from_utf8_lossy(data)))));
+            }
+            path.strip_prefix(INPUT_FOLDER).map(|key| (format!("/{key}"), Value::Bytes(data.clone())))
         })
         .collect();
     entries.sort_by(|first, second| first.0.cmp(&second.0));
-    entries.into_iter().map(|(key, data)| (Str::from(key), Value::Bytes(data))).collect()
+    entries.into_iter().map(|(key, value)| (Str::from(key), value)).collect()
 }
 
 #[cfg(test)]
@@ -131,6 +139,14 @@ mod tests {
 
     #[test]
     fn drawing_paths_become_sync_folder_files() {
+    #[test]
+    fn values_are_text_inputs() {
+        let mut files = HashMap::new();
+        add_values(&mut files, HashMap::from([("name".to_string(), "Ada".to_string())]));
+        let files = files.into_iter().map(|(path, data)| (path, Bytes::new(data))).collect();
+        assert_eq!(sys_inputs(&files).get("name").ok(), Some(&Value::Str("Ada".into())));
+    }
+
         let file = drawing_file(Path::new("/work/Typserif"), "/School/Math: part 1.drawing");
         assert_eq!(file, PathBuf::from("/work/Typserif/School/Math- part 1.excalidraw"));
     }

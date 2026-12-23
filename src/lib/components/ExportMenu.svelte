@@ -5,9 +5,10 @@
 
   interface Props {
     onexport: (formatId: string) => void;
+    onbatch?: () => void;
   }
 
-  let { onexport }: Props = $props();
+  let { onexport, onbatch }: Props = $props();
 
   let open = $state(false);
   let pandocVersion = $state<string | null>(null);
@@ -49,6 +50,12 @@
           <span class="text-[10px] text-[var(--color-ink-subtle)]">.{format.extension}</span>
         </button>
       {/each}
+      {#if onbatch}
+        <button role="menuitem" class="menu-item" onclick={() => { open = false; onbatch(); }}>
+          <Icon icon="ph:stack" class="text-sm text-[var(--color-ink-muted)]" />
+          <span class="flex-1">One PDF per CSV row</span>
+        </button>
+      {/if}
 
       <div class="menu-separator"></div>
       <p class="section-label flex items-center gap-1.5 px-2.5 pb-1 pt-1.5">

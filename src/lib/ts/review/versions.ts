@@ -1,7 +1,7 @@
 import type { PersonSummary } from "./people";
 import { reviewRequest } from "./client";
 
-export type VersionKind = "manual" | "auto" | "restore";
+export type VersionKind = "manual" | "auto" | "restore" | "original";
 
 export interface VersionSummary {
   id: string;
@@ -22,7 +22,8 @@ export interface DocumentVersion extends VersionSummary {
 export const versionKindLabels: Record<VersionKind, string> = {
   manual: "Saved",
   auto: "Auto saved",
-  restore: "Restored"
+  restore: "Restored",
+  original: "Before edits"
 };
 
 export function fetchVersions(documentId: string) {
