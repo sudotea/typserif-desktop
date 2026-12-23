@@ -65,6 +65,15 @@ impl Archive {
     }
 }
 
+fn project_file_name(path: &str) -> Option<String> {
+    let parts: Vec<String> = path.split(['/', '\\']).filter(|part| !matches!(*part, "" | "." | "..")).map(clean_part).collect();
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
+fn clean_part(part: &str) -> String {
+    part.chars().map(|character| if character.is_control() || character == ':' { '-' } else { character }).collect()
+}
+
 fn folder_paths(snapshot: &Snapshot) -> HashMap<String, String> {
     let by_id: HashMap<&str, _> = snapshot.folders.iter().map(|folder| (folder.id.as_str(), folder)).collect();
     snapshot
@@ -100,8 +109,9 @@ fn add_space(archive: &mut Archive, connection: &Connection, base: &str) -> Resu
             Kind::Drawing => connection.drawing_file(&item.id).map(|scene| archive.add(&format!("{folder}/{name}.excalidraw"), scene.as_bytes())),
             Kind::Project => sync::get_manifest(connection.server_url, connection.token, &item.id).and_then(|manifest| {
                 for file in manifest.files {
+                    let Some(file_name) = project_file_name(&file.path) else { continue };
                     let content = sync::pull_file(connection.server_url, connection.token, &item.id, &file.path)?;
-                    archive.add(&format!("{folder}/{name}/{}", file.path), &content.bytes()?);
+                    archive.add(&format!("{folder}/{name}/{file_name}"), &content.bytes()?);
                 }
                 Ok(())
             }),
@@ -155,4 +165,17 @@ pub fn create_backup(app: AppHandle, store: State<'_, Store>, destination: Strin
 
     archive.writer.finish().map_err(|e| format!("Could not finish the backup: {e}"))?;
     Ok(archive.report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::project_file_name;
+
+    #[test]
+    fn files_stay_inside_their_project() {
+        assert_eq!(project_file_name("chapters/one.typ").as_deref(), Some("chapters/one.typ"));
+        assert_eq!(project_file_name("../../home/.bashrc").as_deref(), Some("home/.bashrc"));
+        assert_eq!(project_file_name("C:\\Windows\\a.dll").as_deref(), Some("C-/Windows/a.dll"));
+        assert_eq!(project_file_name("../.."), None);
+    }
 }

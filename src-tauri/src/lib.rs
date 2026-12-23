@@ -50,6 +50,7 @@ pub fn run() {
         .plugin(system::quick_capture::plugin())
         .setup(|app| {
             let store = Store::open(app.handle())?;
+            store.move_keys_to_keychain();
             let mut settings = load_settings(app.handle(), &store)?;
             accounts::saved::activate(&store, &mut settings)?;
             let just_updated = system::updates::take_restart_marker(&store, &mut settings)?;
@@ -99,7 +100,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(system::window_access::limited(tauri::generate_handler![
             system::settings::app_info,
             drive::drawings::create_drawing_entry,
             drive::drawings::read_drawing,
@@ -343,7 +344,7 @@ pub fn run() {
             cloud::linked_sync::commands::cloud_pull,
             cloud::linked_sync::commands::cloud_sync,
             cloud::linked_sync::commands::cloud_resolve_conflicts,
-        ])
+        ]))
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(handle_run_event);

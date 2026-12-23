@@ -7,3 +7,4 @@ pub mod settings;
 pub mod sidecar;
 pub mod tray;
 pub mod updates;
+pub mod window_access;

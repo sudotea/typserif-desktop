@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { getSettings } from "#lib/ts/api";
+  import { cloudSavedAccounts } from "#lib/ts/api";
   import { loadAppearance } from "#lib/ts/state.svelte";
 
   let title = $state("");
@@ -17,8 +17,8 @@
   onMount(async () => {
     loadAppearance();
     textArea?.focus();
-    const settings = await getSettings().catch(() => null);
-    signedIn = !!settings?.device_token;
+    const accounts = await cloudSavedAccounts().catch(() => []);
+    signedIn = accounts.some((account) => account.active);
   });
 
   async function save() {
