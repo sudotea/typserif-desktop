@@ -51,7 +51,7 @@ fn wrap_latex(body: &str) -> String {
 fn import_word(directory: &Path, source: &str, latex: bool) -> Result<String, String> {
     let entrypoint = if latex { LATEX_ENTRYPOINT } else { TYPST_ENTRYPOINT };
     let target = if latex { "latex" } else { "typst" };
-    crate::compile::pandoc::run_pandoc(directory, &["-f", "docx", "-t", target, "-o", entrypoint, "--extract-media=.", source])?;
+    crate::compile::pandoc::run_import(directory, &["-f", "docx", "-t", target, "-o", entrypoint, "--extract-media=.", source])?;
     if latex {
         let file = directory.join(entrypoint);
         let body = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
@@ -85,7 +85,7 @@ fn import_notion(directory: &Path, source: &Path) -> Result<String, String> {
     for stem in pages {
         let markdown = format!("{stem}.md");
         let typst = format!("{stem}.typ");
-        crate::compile::pandoc::run_pandoc(directory, &["-f", "gfm", "-t", "typst", "-o", &typst, &markdown])?;
+        crate::compile::pandoc::run_import(directory, &["-f", "gfm", "-t", "typst", "-o", &typst, &markdown])?;
         let output = workspace::project_file_path(directory, &typst)?;
         let text = std::fs::read_to_string(&output).map_err(|e| e.to_string())?;
         std::fs::write(&output, fix_image_paths(&text)).map_err(|e| e.to_string())?;

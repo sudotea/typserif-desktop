@@ -1,21 +1,22 @@
 pub mod commands;
 mod errors;
+#[cfg(target_os = "linux")]
+mod file_access;
 mod install;
 mod job;
 mod pages;
 mod run;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError, RwLock};
 
 use crate::compile::compiler::DocumentStats;
 use crate::compile::diagnostics::Diagnostic;
 use crate::compile::latex;
+use crate::drive::project_files::ProjectFiles as Files;
 
 pub use install::connect;
-
-type Files = HashMap<String, Vec<u8>>;
 
 #[derive(Clone)]
 pub struct Engine {

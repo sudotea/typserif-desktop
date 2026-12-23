@@ -56,7 +56,7 @@ fn limit_resources(command: &mut Command) {
 #[cfg(not(any(target_os = "linux", windows)))]
 fn limit_resources(_command: &mut Command) {}
 
-fn build_command(engine: &Engine, job: &Job, entrypoint: &Path) -> Command {
+fn build_command(engine: &Engine, job: &Job, entrypoint: &Path) -> Result<Command> {
     let mut command = Command::new(&engine.program);
     if cfg!(unix) {
         command.env_clear();
@@ -75,11 +75,14 @@ fn build_command(engine: &Engine, job: &Job, entrypoint: &Path) -> Command {
         .current_dir(job.source_folder())
         .env("TECTONIC_CACHE_DIR", engine.folder.join("cache"))
         .env("TECTONIC_UNTRUSTED_MODE", "1")
+        .env("TMPDIR", job.output_folder())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     limit_resources(&mut command);
-    command
+    #[cfg(target_os = "linux")]
+    super::file_access::limit(&mut command, &engine.folder)?;
+    Ok(command)
 }
 
 fn capture(reader: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
@@ -117,7 +120,7 @@ pub fn compile(engine: &Engine, entrypoint: &str, files: &Files) -> std::result:
     let entry = safe_relative_path(entrypoint).ok_or_else(|| failure("The main LaTeX file has an invalid name"))?;
     let job = Job::create(&engine.folder.join("jobs"), files).map_err(|error| failure(format!("Could not prepare the LaTeX files: {error}")))?;
     let mut child = build_command(engine, &job, &entry)
-        .spawn()
+        .and_then(|mut command| command.spawn())
         .map_err(|error| failure(format!("The LaTeX engine could not start: {error}")))?;
     let output = capture(child.stdout.take());
     let problems = capture(child.stderr.take());

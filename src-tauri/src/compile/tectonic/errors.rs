@@ -65,7 +65,7 @@ mod tests {
 
     #[test]
     fn errors_point_at_the_reported_line() {
-        let files = Files::from([("main.tex".to_string(), b"one\ntwo\nthree".to_vec())]);
+        let files = Files::from([("main.tex".to_string(), typst::foundations::Bytes::new(b"one\ntwo\nthree"))]);
         let errors = parse_errors("error: main.tex:3: Undefined control sequence\nerror: halted on potentially-recoverable error", "main.tex", &files);
         assert_eq!(errors.len(), 1);
         assert_eq!((errors[0].file.as_deref(), errors[0].line, errors[0].offset), (Some("main.tex"), Some(3), Some(8)));

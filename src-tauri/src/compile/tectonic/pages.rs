@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use typst::foundations::Bytes;
 
 use super::Files;
 use crate::compile::compiler::DocumentStats;
@@ -25,7 +25,7 @@ pub fn typst_pages(pdf: Vec<u8>) -> Result<(String, Files), String> {
     if markup.is_empty() {
         return Err("The LaTeX document has no pages".to_string());
     }
-    let files = HashMap::from([(MAIN_FILE.to_string(), markup.into_bytes()), (PAGES_FILE.to_string(), pdf)]);
+    let files = Files::from([(MAIN_FILE.to_string(), Bytes::from_string(markup)), (PAGES_FILE.to_string(), Bytes::new(pdf))]);
     Ok((MAIN_FILE.to_string(), files))
 }
 
@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn only_the_document_text_is_counted() {
         let source = "\\title{Not counted}\n\\begin{document}\nTwo \\textbf{words} % hidden\n\\end{document}";
-        let files = HashMap::from([("main.tex".to_string(), source.as_bytes().to_vec())]);
+        let files = Files::from([("main.tex".to_string(), Bytes::new(source))]);
         let stats = source_stats("main.tex", &files);
         assert_eq!((stats.words, stats.characters), (2, 8));
     }

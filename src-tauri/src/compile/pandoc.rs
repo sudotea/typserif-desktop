@@ -22,7 +22,7 @@ fn pandoc_program() -> PathBuf {
     crate::system::sidecar::program_path("pandoc")
 }
 
-pub fn run_pandoc(working_dir: &Path, arguments: &[&str]) -> Result<(), String> {
+fn run_pandoc(working_dir: &Path, arguments: &[&str]) -> Result<(), String> {
     let output = Command::new(pandoc_program())
         .current_dir(working_dir)
         .args(arguments)
@@ -43,6 +43,14 @@ pub fn run_pandoc(working_dir: &Path, arguments: &[&str]) -> Result<(), String> 
             String::from_utf8_lossy(&output.stderr).trim()
         ))
     }
+}
+
+pub fn run_import(working_dir: &Path, arguments: &[&str]) -> Result<(), String> {
+    run_pandoc(working_dir, &sandboxed(arguments))
+}
+
+fn sandboxed<'a>(arguments: &[&'a str]) -> Vec<&'a str> {
+    std::iter::once("--sandbox").chain(arguments.iter().copied()).collect()
 }
 
 pub fn version() -> Option<String> {
@@ -104,6 +112,16 @@ pub fn import(source: &str, folder: &Path) -> Result<String, String> {
         arguments.push(extract_media.as_str());
     }
 
-    run_pandoc(folder, &arguments)?;
+    run_import(folder, &arguments)?;
     Ok(destination_name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sandboxed;
+
+    #[test]
+    fn imports_cannot_read_other_files() {
+        assert_eq!(sandboxed(&["-f", "latex", "paper.tex"]), ["--sandbox", "-f", "latex", "paper.tex"]);
+    }
 }
