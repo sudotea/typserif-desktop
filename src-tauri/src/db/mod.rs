@@ -206,7 +206,7 @@ impl Store {
         run(&connection).map_err(|e| e.to_string())
     }
 
-    fn in_transaction<T>(&self, run: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
+    pub(crate) fn in_transaction<T>(&self, run: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
         self.with(|connection| {
             let transaction = connection.unchecked_transaction()?;
             let result = run(&transaction)?;

@@ -94,20 +94,21 @@ fn choose_key(csl: &Value, taken: &mut HashSet<String>) -> String {
 
 pub fn insert_many(store: &Store, items: Vec<(Value, &str)>) -> Result<Vec<String>, String> {
     let mut taken = taken_keys(store, None)?;
-    let mut ids = Vec::with_capacity(items.len());
+    let mut rows = Vec::with_capacity(items.len());
     for (csl, source) in items {
-        let id = new_id();
         let key = choose_key(&csl, &mut taken);
         let text = serde_json::to_string(&csl).map_err(|e| e.to_string())?;
-        store.with(|connection| {
-            connection.execute(
-                "INSERT INTO reference_items (id, citation_key, csl, source, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![id, key, text, source, now()],
-            )
-        })?;
-        ids.push(id);
+        rows.push((new_id(), key, text, source));
     }
-    Ok(ids)
+    store.in_transaction(|connection| {
+        let mut statement =
+            connection.prepare("INSERT INTO reference_items (id, citation_key, csl, source, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)")?;
+        for (id, key, text, source) in &rows {
+            statement.execute(params![id, key, text, source, now()])?;
+        }
+        Ok(())
+    })?;
+    Ok(rows.into_iter().map(|(id, ..)| id).collect())
 }
 
 pub fn update(store: &Store, item_id: &str, csl: Value) -> Result<(), String> {
@@ -127,7 +128,7 @@ pub fn update(store: &Store, item_id: &str, csl: Value) -> Result<(), String> {
 }
 
 pub fn remove(store: &Store, ids: &[String]) -> Result<(), String> {
-    store.with(|connection| {
+    store.in_transaction(|connection| {
         for id in ids {
             connection.execute("DELETE FROM reference_memberships WHERE item_id = ?1", params![id])?;
             connection.execute("DELETE FROM reference_items WHERE id = ?1", params![id])?;
@@ -165,7 +166,7 @@ pub fn rename_collection(store: &Store, collection_id: &str, name: &str) -> Resu
 }
 
 pub fn delete_collection(store: &Store, collection_id: &str) -> Result<(), String> {
-    store.with(|connection| {
+    store.in_transaction(|connection| {
         connection.execute("DELETE FROM reference_memberships WHERE collection_id = ?1", params![collection_id])?;
         connection.execute("DELETE FROM reference_collections WHERE id = ?1", params![collection_id])?;
         Ok(())
@@ -176,7 +177,7 @@ pub fn set_membership(store: &Store, collection_id: &str, ids: &[String], add: b
     if !collections(store)?.iter().any(|collection| collection.id == collection_id) {
         return Err("This collection no longer exists".to_string());
     }
-    store.with(|connection| {
+    store.in_transaction(|connection| {
         for id in ids {
             if add {
                 connection.execute(
