@@ -13,7 +13,7 @@
 <div class="absolute inset-0 z-10 overflow-y-auto bg-neutral-950/95 px-6 pb-12 pt-24 backdrop-blur-sm">
   <div class="mx-auto grid max-w-7xl grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
     {#each slides as slide, index (index)}
-      {@const isCurrent = index === currentSlide}
+      {const isCurrent = $derived(index === currentSlide)}
       <button class="group flex flex-col gap-2 text-left focus:outline-none" onclick={() => onselect(index)}>
         <div
           class="overview-slide w-full overflow-hidden rounded-lg bg-[var(--theme-bg)] text-[var(--theme-text)] shadow-lg ring-2 transition

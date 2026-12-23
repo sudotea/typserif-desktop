@@ -40,7 +40,7 @@
     <LanguagePicker bind:language={dialogs.createLanguage} />
   </PromptModal>
 {:else if dialog.kind === "new-drawing"}
-  {@const cloud = dialog.cloud}
+  {const cloud = $derived(dialog.cloud)}
   <PromptModal
     title={cloud ? "New cloud drawing" : "New drawing"}
     label="Drawing name"
@@ -55,10 +55,10 @@
 {:else if dialog.kind === "import-document"}
   <DocumentImportModal onimport={importDocument} onclose={close} />
 {:else if dialog.kind === "install-local-package"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <LocalPackageModal path={target.entry.path} onclose={close} />
 {:else if dialog.kind === "git"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <GitModal path={target.path} onchanged={() => gitChanged(target.path)} onclose={close} />
 {:else if dialog.kind === "import-git"}
   <GitImportModal parent={app.currentDir} onimported={openImportedProject} onclose={close} />
@@ -93,7 +93,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "rename-entry"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <PromptModal
     title="Rename"
     label="New name"
@@ -103,7 +103,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "delete-entry"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <ConfirmModal
     title="Delete"
     message="'{target.entry.name}' will be permanently removed from this device."
@@ -111,7 +111,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "link-entry"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <ConfirmModal
     title="Upload to cloud"
     message="A new cloud project will be created for '{target.entry.name}' and its files uploaded."
@@ -120,7 +120,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "save-document-to-cloud"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <PromptModal
     title="Save to cloud"
     label="Document title"

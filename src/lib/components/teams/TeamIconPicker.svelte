@@ -31,7 +31,7 @@
     <div class="flex flex-col gap-3 rounded-lg border border-[var(--color-line)] p-3">
       <div class="flex flex-wrap gap-2" role="group" aria-label="Team color">
         {#each folderColorOptions as option (option.label)}
-          {@const value = option.value ?? ""}
+          {const value = $derived(option.value ?? "")}
           <button
             type="button"
             class="h-6 w-6 rounded-full {color === value ? 'ring-2 ring-[var(--color-ink)] ring-offset-2 ring-offset-[var(--color-surface-raised)]' : ''}"

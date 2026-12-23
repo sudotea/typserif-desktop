@@ -72,7 +72,7 @@
 
 {#if position}
   <div
-    use:clampMenu
+    {@attach clampMenu}
     role="menu"
     tabindex="-1"
     class="menu fixed z-50 w-80 p-2"

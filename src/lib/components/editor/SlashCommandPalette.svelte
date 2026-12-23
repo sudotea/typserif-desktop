@@ -95,7 +95,7 @@
       <div class="flex items-center gap-2 border-b border-[var(--color-line)] px-3 py-2">
         <Icon icon="mdi:slash-forward" class="text-base text-[var(--color-accent)]" />
         <input
-          use:focusOnMount
+          {@attach focusOnMount}
           value={session.query}
           oninput={(event) => setSelectionQuery(event.currentTarget.value)}
           onkeydown={handleSearchKeydown}

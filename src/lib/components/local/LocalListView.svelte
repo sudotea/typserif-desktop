@@ -49,7 +49,7 @@
   </div>
 
   {#each entries as entry (entry.path)}
-    {@const selection = selectionFor(entry)}
+    {const selection = $derived(selectionFor(entry))}
     <div
       role="row"
       tabindex="0"

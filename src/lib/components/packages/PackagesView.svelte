@@ -133,7 +133,7 @@
 </div>
 
 {#if managedPackage}
-  {@const pack = managedPackage}
+  {const pack = $derived(managedPackage)}
   <PackageAccessModal {pack} onchanged={(visibility) => updateVisibility(pack.id, visibility)} onclose={() => (managedPackage = null)} />
 {/if}
 

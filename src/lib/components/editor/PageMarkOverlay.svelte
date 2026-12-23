@@ -8,8 +8,7 @@
   {#each mark.boxes as box}
     {#if box.page === page}
       <span
-        class={mark.kind === "comment" ? "comment-box" : "cursor-box"}
-        class:active={mark.kind === "comment" && mark.active}
+        class={[mark.kind === "comment" ? "comment-box" : "cursor-box", { active: mark.kind === "comment" && mark.active }]}
         style="left: {box.x * 100}%; top: {box.y * 100}%; width: {box.width * 100}%; height: {box.height * 100}%; {mark.kind === "cursor" ? `background-color: ${mark.color};` : ""}"
       ></span>
     {/if}

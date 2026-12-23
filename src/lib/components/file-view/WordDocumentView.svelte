@@ -32,7 +32,7 @@
         class="whitespace-pre-wrap break-words {paragraphClass(block)}"
         role={block.headingLevel > 0 ? "heading" : undefined}
         aria-level={block.headingLevel || undefined}
-      >{#each block.runs as run, runIndex (runIndex)}<span class:font-semibold={run.bold} class:italic={run.italic}>{run.text}</span>{/each}</div>
+      >{#each block.runs as run, runIndex (runIndex)}<span class={{ "font-semibold": run.bold, italic: run.italic }}>{run.text}</span>{/each}</div>
     {/if}
   {/each}
 </article>

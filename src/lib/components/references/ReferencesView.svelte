@@ -193,7 +193,7 @@
           </select>
         {/if}
         {#if collection}
-          {@const current = collection}
+          {const current = $derived(collection)}
           <button class="btn btn-ghost" onclick={() => run(() => setCollectionMembership(library, current, selectedIds, false))}>Remove from collection</button>
         {/if}
         <button class="btn btn-ghost" onclick={copyKeys}>Copy keys</button>
@@ -245,7 +245,7 @@
     onclose={() => (dialog = null)}
   />
 {:else if dialog?.kind === "rename-collection"}
-  {@const target = dialog.collection}
+  {const target = $derived(dialog.collection)}
   <PromptModal
     title="Rename collection"
     label="Name"
@@ -258,7 +258,7 @@
     onclose={() => (dialog = null)}
   />
 {:else if dialog?.kind === "delete-collection"}
-  {@const target = dialog.collection}
+  {const target = $derived(dialog.collection)}
   <ConfirmModal
     title="Delete {target.name}?"
     message="The references stay in the library. Files synced from this collection stop updating."

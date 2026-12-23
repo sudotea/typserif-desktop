@@ -82,7 +82,7 @@
 {/if}
 
 {#if renaming}
-  {@const link = renaming}
+  {const link = $derived(renaming)}
   <PromptModal
     title="Rename public link"
     label="Link name"

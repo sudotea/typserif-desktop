@@ -133,7 +133,7 @@
 </div>
 
 {#if pendingRemoval}
-  {@const family = pendingRemoval}
+  {const family = $derived(pendingRemoval)}
   <ConfirmModal
     title="Remove {family.family}?"
     message="Documents that use this font fall back to another font on this device."

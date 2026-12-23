@@ -48,9 +48,9 @@
   </div>
 
   {#each entries as entry (entry.key)}
-    {@const isFolder = entry.kind === "folder"}
-    {@const style = kindIcons[entry.kind]}
-    {@const selection = selectionFor(entry)}
+    {const isFolder = $derived(entry.kind === "folder")}
+    {const style = $derived(kindIcons[entry.kind])}
+    {const selection = $derived(selectionFor(entry))}
     <div
       role="row"
       tabindex="0"

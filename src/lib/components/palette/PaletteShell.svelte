@@ -49,7 +49,7 @@
     <div class="flex shrink-0 items-center gap-2 border-b border-[var(--color-line)] px-3">
       <Icon {icon} class="shrink-0 text-lg text-[var(--color-ink-muted)]" />
       <input
-        use:focusOnMount
+        {@attach focusOnMount}
         bind:value={query}
         onkeydown={handleKey}
         aria-label={label}

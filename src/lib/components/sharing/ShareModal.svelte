@@ -63,7 +63,7 @@
       {/if}
       <SharePeople {item} {canManage} canTransfer={ownsItem && !info.pending_transfer} owner={info.owner ?? null} ontransfer={load} />
       {#if info.pending_transfer}
-        {@const transfer = info.pending_transfer}
+        {const transfer = $derived(info.pending_transfer)}
         <div class="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
           <span class="flex-1">Waiting for {transfer.to_username} to accept ownership.</span>
           <button class="btn btn-ghost h-6 px-2" onclick={() => withdrawTransfer(transfer.id)}>Cancel request</button>

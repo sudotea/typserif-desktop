@@ -19,8 +19,8 @@
   <div class="flex flex-col items-center gap-3">
     <div class="grid gap-1" style="grid-template-columns: repeat({gridSize}, minmax(0, 1fr));" role="grid" aria-label="Table size">
       {#each Array.from({ length: gridSize * gridSize }, (_, index) => index) as index (index)}
-        {@const row = Math.floor(index / gridSize) + 1}
-        {@const column = (index % gridSize) + 1}
+        {const row = $derived(Math.floor(index / gridSize) + 1)}
+        {const column = $derived((index % gridSize) + 1)}
         <button
           type="button"
           aria-label={`${row} by ${column} table`}

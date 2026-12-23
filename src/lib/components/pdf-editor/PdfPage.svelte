@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { markAtPoint, markBounds, moveMark, type Mark, type Point } from "#lib/ts/pdf-editor/marks";
   import { POINTS_TO_PIXELS, renderPdfPage, type PageInfo, type PdfDocument } from "#lib/ts/pdf-editor/pdf-document";
   import { markActions, pageActions, selectionActions, type PdfMenu } from "#lib/ts/pdf-editor/pdf-actions";
@@ -166,8 +167,8 @@
     ondblclick={openWriting}
     oncontextmenu={openMenu}
   >
-    <canvas class="block h-full w-full" aria-label="Page {pageNumber}" use:renderPdfPage={{ document, pageNumber, scale }}></canvas>
-    <div class="absolute inset-0" use:selectableText={{ document, pageNumber, scale }}></div>
+    <canvas class="block h-full w-full" aria-label="Page {pageNumber}" {@attach fromAction(renderPdfPage, () => ({ document, pageNumber, scale }))}></canvas>
+    <div class="absolute inset-0" {@attach fromAction(selectableText, () => ({ document, pageNumber, scale }))}></div>
     <svg
       viewBox="0 0 {page.width} {page.height}"
       preserveAspectRatio="none"

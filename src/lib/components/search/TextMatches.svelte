@@ -53,7 +53,7 @@
 {:else}
   <ul class="flex flex-col gap-3">
     {#each matches as match (`${match.target}/${match.file ?? ""}`)}
-      {@const snippet = parts(match.snippet)}
+      {const snippet = $derived(parts(match.snippet))}
       <li>
         <button class="card card-interactive block w-full px-5 py-4 text-left" onclick={() => openMatch(match)}>
           <span class="flex items-center gap-2 text-[13px]">

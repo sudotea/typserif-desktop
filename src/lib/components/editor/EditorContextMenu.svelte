@@ -48,7 +48,7 @@
 <svelte:window onclick={() => (menu = null)} oncontextmenu={openMenu} onkeydown={(event) => event.key === "Escape" && (menu = null)} />
 
 {#if menu}
-  <div use:clampMenu role="menu" class="menu fixed z-50 w-56" style="left: {menu.x}px; top: {menu.y}px;">
+  <div {@attach clampMenu} role="menu" class="menu fixed z-50 w-56" style="left: {menu.x}px; top: {menu.y}px;">
     {#if canComment}
       <button role="menuitem" class="menu-item" onclick={addComment}>
         <Icon icon="ph:chat-circle-text" class="text-sm text-[var(--color-ink-muted)]" />

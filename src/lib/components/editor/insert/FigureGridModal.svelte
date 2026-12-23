@@ -83,7 +83,7 @@
     {:else}
       <div class="grid max-h-52 shrink-0 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-6">
         {#each shown as image (image.key)}
-          {@const position = chosenKeys.indexOf(image.key)}
+          {const position = $derived(chosenKeys.indexOf(image.key))}
           <button
             type="button"
             aria-pressed={position >= 0}

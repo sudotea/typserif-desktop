@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
   import type { Snippet } from "svelte";
+  import { fromAction } from "svelte/attachments";
   import { focusTrap } from "#lib/ts/focus-trap";
 
   interface Props {
@@ -26,7 +27,7 @@
   }
 </script>
 
-<svelte:window on:keydown={handleKey} />
+<svelte:window onkeydown={handleKey} />
 
 <div
   class="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop)] p-6"
@@ -37,7 +38,7 @@
 >
   <div
     class="w-full {width} overflow-hidden rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-raised)] shadow-2xl outline-none"
-    use:focusTrap
+    {@attach fromAction(focusTrap)}
     tabindex="-1"
     role="dialog"
     aria-modal="true"

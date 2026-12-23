@@ -53,7 +53,7 @@
 
 {#if menu}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <div use:clampMenu role="menu" tabindex="-1" class="menu fixed z-50 w-80 p-0" style="top: {menu.top}px; left: {menu.left}px;" onclick={(event) => event.stopPropagation()}>
+  <div {@attach clampMenu} role="menu" tabindex="-1" class="menu fixed z-50 w-80 p-0" style="top: {menu.top}px; left: {menu.left}px;" onclick={(event) => event.stopPropagation()}>
     <div class="flex items-center justify-between border-b border-[var(--color-line)] px-3 py-2">
       <span class="text-sm font-semibold">Notifications</span>
       {#if $unreadNotificationsStore > 0}

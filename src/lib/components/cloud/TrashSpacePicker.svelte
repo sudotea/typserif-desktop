@@ -8,7 +8,7 @@
 </script>
 
 {#snippet option(label: string, icon: string, color: string | null, teamId: string | null)}
-  {@const active = app.cloudSpace === teamId}
+  {const active = $derived(app.cloudSpace === teamId)}
   <button
     class="flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-50 {active
       ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]'

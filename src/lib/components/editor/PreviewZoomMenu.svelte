@@ -51,7 +51,7 @@
 </button>
 
 {#if menu}
-  <div use:clampMenu role="menu" tabindex="-1" class="menu fixed z-50 w-44" style="top: {menu.top}px; left: {menu.left}px;">
+  <div {@attach clampMenu} role="menu" tabindex="-1" class="menu fixed z-50 w-44" style="top: {menu.top}px; left: {menu.left}px;">
     {#each fitOptions as option (option.mode)}
       <button role="menuitem" class="menu-item" onclick={() => choose(() => onmode(option.mode))}>
         <Icon icon={option.icon} class="text-sm text-[var(--color-ink-muted)]" />

@@ -34,7 +34,7 @@
 <svelte:window onclick={onclose} onkeydown={(event) => event.key === "Escape" && onclose()} />
 
 <div
-  use:clampMenu
+  {@attach clampMenu}
   class="menu fixed z-[100] w-52 text-sm"
   style="left: {x}px; top: {y}px"
   role="menu"

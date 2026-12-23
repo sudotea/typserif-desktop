@@ -218,8 +218,8 @@
 </script>
 
 <svelte:window
-  on:click={() => (menu = null)}
-  on:contextmenu={(event) => {
+  onclick={() => (menu = null)}
+  oncontextmenu={(event) => {
     if (!(event.target as HTMLElement).closest("[data-tree-row]")) menu = null;
   }}
 />
@@ -384,12 +384,11 @@
 </div>
 
 {#if menu}
-  {@const target = menu}
-  {@const menuPaths =
-    selected.has(target.path) && selected.size > 1 ? [...selected] : [target.path]}
-  {@const single = menuPaths.length === 1}
+  {const target = $derived(menu)}
+  {const menuPaths = $derived(selected.has(target.path) && selected.size > 1 ? [...selected] : [target.path])}
+  {const single = $derived(menuPaths.length === 1)}
   <div
-    use:clampMenu
+    {@attach clampMenu}
     class="menu fixed z-50 w-48"
     style="left: {target.x}px; top: {target.y}px"
   >

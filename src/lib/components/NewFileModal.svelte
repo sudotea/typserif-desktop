@@ -89,7 +89,7 @@
       <span class="font-medium text-[var(--color-ink-muted)]">Name</span>
       <div class="field flex items-center p-0">
         <input
-          use:focusOnMount
+          {@attach focusOnMount}
           bind:value={name}
           placeholder="chapter"
           class="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm focus:outline-none"

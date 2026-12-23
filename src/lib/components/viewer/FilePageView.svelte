@@ -26,13 +26,13 @@
 
 {#snippet fileActions()}
   {#if file.localPath}
-    {@const path = file.localPath}
+    {const path = $derived(file.localPath)}
     <button class="btn btn-ghost" onclick={() => showInFolder(path)}>
       <Icon icon="ph:folder-open" />
       Show in folder
     </button>
   {:else if file.cloudId}
-    {@const fileId = file.cloudId}
+    {const fileId = $derived(file.cloudId)}
     <button class="btn btn-ghost" onclick={() => downloadCloudFile(fileId, file.name)}>
       <Icon icon="ph:download-simple" />
       Add to shared assets

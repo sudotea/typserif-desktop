@@ -51,7 +51,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "rename-cloud-folder"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <PromptModal
     title="Rename folder"
     label="New name"
@@ -61,7 +61,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "rename-cloud-item"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <PromptModal
     title="Rename {target.item.kind}"
     label="New name"
@@ -71,7 +71,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "delete-cloud-folder"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <ConfirmModal
     title="Delete cloud folder"
     message="'{target.folder.name}' will be permanently removed from Typserif. It must be empty first."
@@ -79,7 +79,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "delete-cloud-project"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <ConfirmModal
     title="Delete cloud project"
     message="This permanently deletes the project and its files from Typserif. Local copies are kept."
@@ -87,7 +87,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "publish-cloud-project"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <ConfirmModal
     title="Publish as package"
     message={`Publish '${target.name}' with the name and version in its typst.toml? A new package is private. A published version cannot be changed.`}
@@ -96,7 +96,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "delete-cloud-document"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <ConfirmModal
     title="Delete cloud document"
     message="This permanently deletes the document from Typserif. A local copy, if downloaded, is kept."
@@ -104,7 +104,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "delete-cloud-file"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <ConfirmModal
     title="Delete cloud file"
     message="This permanently deletes the file from Typserif."
@@ -112,7 +112,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "rename-cloud-file"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <PromptModal
     title="Rename file"
     label="New name"
@@ -122,7 +122,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "clone-cloud-project"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <PromptModal
     title="Download project"
     label="Save as project"

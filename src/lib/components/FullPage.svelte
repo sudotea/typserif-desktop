@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
   import type { Snippet } from "svelte";
+  import { fromAction } from "svelte/attachments";
   import AppNotices from "#lib/components/page/AppNotices.svelte";
   import WindowControls from "#lib/components/WindowControls.svelte";
   import { focusTrap } from "#lib/ts/focus-trap";
@@ -26,7 +27,7 @@
 
 <div
   class="fixed inset-0 z-50 flex flex-col bg-[var(--color-surface-muted)] text-[var(--color-ink)] outline-none"
-  use:focusTrap
+  {@attach fromAction(focusTrap)}
   tabindex="-1"
   role="dialog"
   aria-modal="true"

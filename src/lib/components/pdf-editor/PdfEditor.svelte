@@ -162,7 +162,7 @@
 
   <div class="min-h-0 flex-1 overflow-auto" onscroll={() => (menu = null)} bind:clientWidth={viewportWidth}>
     {#if session.document}
-      {@const document = session.document}
+      {const document = $derived(session.document)}
       {#key document}
         <div class="flex w-max min-w-full flex-col items-center gap-6" style="padding: {PAGE_MARGIN}px {rightMargin}px {PAGE_MARGIN}px {PAGE_MARGIN}px;">
           {#each session.pages as page, index (index)}

@@ -77,7 +77,7 @@
     {#if access}
       <div class="grid grid-cols-2 gap-2">
         {#each visibilityOptions as option (option.value)}
-          {@const selected = access.visibility === option.value}
+          {const selected = $derived(access.visibility === option.value)}
           <button
             class="rounded-md border p-3 text-left text-xs transition-colors {selected
               ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]'

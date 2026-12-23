@@ -107,6 +107,6 @@
 {/if}
 
 {#if removing}
-  {@const entry = removing}
+  {const entry = $derived(removing)}
   <ConfirmModal title="Delete snippet" message={`Delete '${entry.name}'?`} onconfirm={() => remove(entry)} onclose={() => (removing = null)} />
 {/if}

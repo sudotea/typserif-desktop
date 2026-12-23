@@ -31,7 +31,7 @@
         type="search"
         bind:value={searchQuery}
         placeholder="Search by name"
-        use:focusOnMount
+        {@attach focusOnMount}
         class="field pl-9"
       />
     </div>

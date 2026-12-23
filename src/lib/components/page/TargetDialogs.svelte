@@ -31,7 +31,7 @@
 </script>
 
 {#if dialog.kind === "new-file"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <NewFileModal
     existingPaths={(app.target?.files ?? []).map((file) => file.path)}
     folders={targetFolders}
@@ -41,7 +41,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "new-subfolder"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <PromptModal
     title={target.parent ? `New folder in ${target.parent}` : "New folder"}
     label="Folder name"
@@ -51,7 +51,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "rename-file"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <PromptModal
     title={targetFolders.includes(target.path) ? "Rename folder" : "Rename file"}
     label="New path"
@@ -61,7 +61,7 @@
     onclose={close}
   />
 {:else if dialog.kind === "delete-file"}
-  {@const target = dialog}
+  {const target = $derived(dialog)}
   <ConfirmModal
     title={target.paths.length > 1 ? "Delete files" : "Delete file"}
     message={target.paths.length > 1

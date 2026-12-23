@@ -7,6 +7,7 @@
   import SelectCheckbox from "../drive/SelectCheckbox.svelte";
   import CloudSyncBadge from "./CloudSyncBadge.svelte";
   import PageThumbnail from "../PageThumbnail.svelte";
+  import { fromAction } from "svelte/attachments";
   import { whenVisible } from "#lib/ts/when-visible";
 
   interface Props {
@@ -51,7 +52,7 @@
   }}
   onkeydown={(event) => event.key === "Enter" && entry.open()}
   oncontextmenu={openMenuAtCursor}
-  use:whenVisible={() => onvisible(entry)}
+  {@attach fromAction(whenVisible, () => () => onvisible(entry))}
 >
   <div class="relative flex flex-grow flex-col">
     <PageThumbnail

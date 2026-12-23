@@ -75,7 +75,7 @@
           type="search"
           bind:value={searchQuery}
           placeholder={source.isMarkdown ? "Search images in your workspace" : "Search images in this project and your shared assets"}
-          use:focusOnMount
+          {@attach focusOnMount}
           class="field pl-9"
         />
       </div>

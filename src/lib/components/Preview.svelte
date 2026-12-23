@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
   import { untrack } from "svelte";
+  import { fromAction } from "svelte/attachments";
   import type { Caret, CompileResult, Diagnostic, PagePoint, SelectionBox } from "#lib/ts/api";
   import PageMarkOverlay from "#lib/components/editor/PageMarkOverlay.svelte";
   import type { PageMark } from "#lib/ts/preview/page-marks.svelte";
@@ -204,12 +205,13 @@
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div
             data-page={index + 1}
-            use:trackVisible={index + 1}
+            {@attach fromAction(trackVisible, () => index + 1)}
             onmousedown={startDrag}
             onclick={pageClick}
-            class="preview-page relative w-full overflow-hidden rounded-sm bg-white shadow-lg ring-1 ring-black/5"
-            class:sized={page.size !== null}
-            class:cursor-text={onpagedrag !== undefined}
+            class={[
+              "preview-page relative w-full overflow-hidden rounded-sm bg-white shadow-lg ring-1 ring-black/5",
+              { sized: page.size !== null, "cursor-text": onpagedrag !== undefined },
+            ]}
             style={page.size ? `aspect-ratio: ${page.size.width} / ${page.size.height};` : page.svg ? "" : "aspect-ratio: 210 / 297;"}
           >
             {@html page.svg}
@@ -225,8 +227,7 @@
             {#if caret?.page === index + 1}
               <span
                 bind:this={caretElement}
-                class="typing-caret"
-                class:warning={errors.length > 0}
+                class={["typing-caret", { warning: errors.length > 0 }]}
                 style="left: {caret.x * 100}%; top: {caret.y * 100}%; height: {caret.height * 100}%;"
               ></span>
             {/if}

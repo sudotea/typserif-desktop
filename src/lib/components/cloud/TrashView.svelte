@@ -113,7 +113,7 @@
   {:else if listing}
     <ul class="divide-y divide-[var(--color-line)] overflow-hidden rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)]">
       {#each items as entry (entry.id)}
-        {@const style = kindStyles[entry.kind] ?? kindStyles.file}
+        {const style = $derived(kindStyles[entry.kind] ?? kindStyles.file)}
         <li class="flex items-center gap-4 px-4 py-3">
           <Icon icon={style.icon} class="shrink-0 text-xl {style.color}" />
           <div class="min-w-0 flex-1">

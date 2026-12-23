@@ -90,7 +90,7 @@
     <p class="section-label mb-1">{$suggestionDraftStore.original_text ? 'With' : 'Insert'}</p>
     <textarea
       bind:value={replacement}
-      use:focusOnMount
+      {@attach focusOnMount}
       rows="3"
       placeholder="Leave empty to suggest deleting the text"
       class="field field-sm mb-2 resize-y font-mono"

@@ -77,8 +77,8 @@
   </div>
   <div class="flex flex-col gap-6">
     {#each shownPairs as pair (`${pair.before}-${pair.after}`)}
-      {@const beforePage = pair.before === null ? null : before[pair.before]}
-      {@const afterPage = pair.after === null ? null : after[pair.after]}
+      {const beforePage = $derived(pair.before === null ? null : before[pair.before])}
+      {const afterPage = $derived(pair.after === null ? null : after[pair.after])}
       {#if overlay && beforePage && afterPage}
         <figure class="mx-auto w-full max-w-3xl">
           <figcaption class="mb-1 text-[11px] text-[var(--color-ink-muted)]">Page {(pair.after ?? 0) + 1}</figcaption>

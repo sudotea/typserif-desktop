@@ -12,7 +12,7 @@
 
 <div class="mb-1 grid grid-cols-5 gap-1.5 border-b border-[var(--color-line)] px-2 pb-2.5 pt-1.5">
   {#each folderColorOptions as option (option.label)}
-    {@const selected = color === option.value}
+    {const selected = $derived(color === option.value)}
     <button
       role="menuitemradio"
       aria-checked={selected}

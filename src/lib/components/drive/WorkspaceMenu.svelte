@@ -79,7 +79,7 @@
 
 <div
   bind:this={menuElement}
-  use:clampMenu
+  {@attach clampMenu}
   class="menu fixed z-[100] w-44 p-1"
   style="left: {x}px; top: {y}px; outline: none"
   role="menu"
@@ -104,7 +104,7 @@
           <Icon icon="mdi:chevron-right" class="ml-auto shrink-0 text-sm text-[var(--color-ink-muted)]" />
         </button>
         {#if openGroup === index}
-          <div use:placeSubmenu class="menu absolute -top-1 left-full w-max min-w-40 p-1" role="menu" aria-label={group.title}>
+          <div {@attach placeSubmenu} class="menu absolute -top-1 left-full w-max min-w-40 p-1" role="menu" aria-label={group.title}>
             {#each group.actions as action (action.label)}
               {@render actionRow(action)}
             {/each}

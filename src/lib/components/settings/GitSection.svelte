@@ -86,7 +86,7 @@
     </SettingsRow>
     <div class="flex items-center justify-between gap-3 px-4 py-3">
       {#if details.tokenPage}
-        {@const tokenPage = details.tokenPage}
+        {const tokenPage = $derived(details.tokenPage)}
         <button class="flex items-center gap-1 text-xs font-medium text-[var(--color-accent)] hover:underline" onclick={() => openUrl(tokenPage)}>
           Create a token on {details.server}
           <Icon icon="ph:arrow-square-out" />

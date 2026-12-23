@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
+  import { onMount } from "svelte";
   import DataTableView from "#lib/components/data-table/DataTableView.svelte";
   import { isDataName } from "#lib/ts/data-table/data-file";
   import { readFileContent, type FileContent } from "#lib/ts/file-view/file-content";
@@ -25,7 +26,9 @@
     }
   }
 
-  if (!isDataName(name)) void load();
+  onMount(() => {
+    if (!isDataName(name)) void load();
+  });
 </script>
 
 {#snippet message(icon: string, text: string)}

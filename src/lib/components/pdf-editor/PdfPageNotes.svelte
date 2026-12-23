@@ -51,7 +51,7 @@
 
 <div class="absolute top-0" style="left: calc(100% + {NOTE_CARD_GAP}px); width: {NOTE_CARD_WIDTH}px;">
   {#each notes as note, index (note.id)}
-    {@const position = `top: ${tops[index]}px; border-color: ${note.color}; --tw-ring-color: ${note.color};`}
+    {const position = $derived(`top: ${tops[index]}px; border-color: ${note.color}; --tw-ring-color: ${note.color};`)}
     {#if note.id === editedNote?.id}
       <textarea
         value={note.text}

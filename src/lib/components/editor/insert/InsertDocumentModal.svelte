@@ -52,7 +52,7 @@
         type="search"
         bind:value={searchQuery}
         placeholder="Search files"
-        use:focusOnMount
+        {@attach focusOnMount}
         class="field pl-9"
       />
     </div>

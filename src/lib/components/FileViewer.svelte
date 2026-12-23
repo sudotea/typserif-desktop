@@ -417,7 +417,7 @@
 <LocalSelectionActions {selection} entries={selectedEntries} />
 
 {#if menu}
-  {@const { entry, x, y } = menu}
+  {const { entry, x, y } = $derived(menu)}
   {#key menu}
     <ActionMenu
       actions={actionsFor(entry)}

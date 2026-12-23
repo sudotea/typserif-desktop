@@ -22,7 +22,7 @@
     {/each}
   {:else if mark.kind === 'underline' || mark.kind === 'strikeout'}
     {#each mark.boxes as box}
-      {@const y = box.y + box.height * (mark.kind === 'underline' ? UNDERLINE_POSITION : STRIKE_POSITION)}
+      {const y = $derived(box.y + box.height * (mark.kind === 'underline' ? UNDERLINE_POSITION : STRIKE_POSITION))}
       <line x1={box.x} x2={box.x + box.width} y1={y} y2={y} stroke={mark.color} />
     {/each}
   {:else if mark.kind === 'pen'}

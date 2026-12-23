@@ -84,7 +84,7 @@
 
     <form id="template-create-form" onsubmit={submit} class="mt-auto flex flex-col gap-1.5 pt-2 text-xs">
       <label for="template-title" class="font-medium text-[var(--color-ink-muted)]">Name</label>
-      <input id="template-title" use:focusOnMount bind:value={title} maxlength="200" class="field text-sm" />
+      <input id="template-title" {@attach focusOnMount} bind:value={title} maxlength="200" class="field text-sm" />
       {#if layout?.can_be_document}
         <span class="mt-2 font-medium text-[var(--color-ink-muted)]">Create as</span>
         <div class="flex self-start rounded-lg bg-[var(--color-surface-sunken)] p-0.5 font-medium" role="group" aria-label="Create as">

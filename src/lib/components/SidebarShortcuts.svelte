@@ -49,8 +49,8 @@
 </script>
 
 {#each app.shortcuts as shortcut (shortcut.id)}
-  {@const active = isActive(shortcut)}
-  {@const syncRole = mirrorRole(shortcut.browse_path)}
+  {const active = $derived(isActive(shortcut))}
+  {const syncRole = $derived(mirrorRole(shortcut.browse_path))}
   <div
     class="group flex h-7.5 w-full items-center rounded-md text-[13px] transition-colors
       {active

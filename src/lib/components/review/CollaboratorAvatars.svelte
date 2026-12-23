@@ -56,7 +56,7 @@
 {#if collaborators.length > 0}
   <div class="flex items-center -space-x-1.5">
     {#each collaborators as collaborator (collaborator.clientId)}
-      {@const source = collaborator.id ? avatars[collaborator.id] : null}
+      {const source = $derived(collaborator.id ? avatars[collaborator.id] : null)}
       <div
         class="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 text-[10px] font-bold text-white"
         style="background-color: {collaborator.color}; border-color: {collaborator.color}; z-index: {collaborator.isLocal ? 10 : 1};"
