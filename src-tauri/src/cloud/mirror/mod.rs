@@ -6,6 +6,7 @@ pub mod extra_folders;
 mod extra_space;
 mod folder_change;
 pub mod layout;
+mod local_memory;
 mod local_tree;
 pub mod missing;
 mod pass;

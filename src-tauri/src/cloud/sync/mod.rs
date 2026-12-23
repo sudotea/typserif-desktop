@@ -7,6 +7,7 @@ mod http;
 mod local_files;
 mod project_sync;
 mod projects;
+mod sync_list;
 
 pub use account::*;
 pub use account_files::*;
@@ -16,3 +17,4 @@ pub use folders::*;
 pub use local_files::*;
 pub use project_sync::*;
 pub use projects::*;
+pub use sync_list::*;

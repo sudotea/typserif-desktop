@@ -17,6 +17,7 @@ impl SpaceSync<'_> {
             self.download_folders();
         }
         self.download_items(&linked);
+        self.local.forget_disk();
         if self.writable && !self.shared {
             let base = self.layout.base.clone();
             self.upload_folder(&base, None);
@@ -212,6 +213,9 @@ impl SpaceSync<'_> {
             }
             if self.waits_for_answer(kind, &path) {
                 self.report.waiting += 1;
+                continue;
+            }
+            if self.layout.store.linked_to_any_account(&path).unwrap_or(true) {
                 continue;
             }
             match self.upload_item(kind, &path, folder_id.as_deref()) {

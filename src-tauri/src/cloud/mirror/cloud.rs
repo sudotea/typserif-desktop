@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::records::Kind;
-use crate::cloud::sync::{self, CloudFolder};
+use crate::cloud::sync::{self, CloudFolder, ListedItem, SyncList};
 use crate::drive::drawing_images::{embedded_images, with_images, without_images};
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 
@@ -19,6 +19,19 @@ pub struct Snapshot {
     pub folders: Vec<CloudFolder>,
     pub items: Vec<CloudItem>,
     pub drawings_error: Option<String>,
+}
+
+impl From<SyncList> for Snapshot {
+    fn from(list: SyncList) -> Self {
+        let of_kind = |kind: Kind, items: Vec<ListedItem>| {
+            items.into_iter().map(move |item| CloudItem { kind, id: item.id, name: item.name, folder_id: item.folder_id, updated_at: item.updated_at })
+        };
+        let items = of_kind(Kind::Document, list.documents)
+            .chain(of_kind(Kind::Project, list.projects))
+            .chain(of_kind(Kind::Drawing, list.drawings))
+            .collect();
+        Snapshot { folders: list.folders, items, drawings_error: None }
+    }
 }
 
 impl Snapshot {
@@ -75,6 +88,10 @@ impl Connection<'_> {
 
     fn drawings(&self, query: &str) -> Result<Vec<DrawingSummary>, String> {
         serde_json::from_value(self.request("GET", &format!("/drawings{query}"), None)?).map_err(|e| e.to_string())
+    }
+
+    pub fn listed_snapshot(&self, shared: bool) -> Result<Snapshot, String> {
+        sync::sync_list(self.server_url, self.token, shared).map(Snapshot::from)
     }
 
     pub fn owned_snapshot(&self) -> Result<Snapshot, String> {
@@ -183,6 +200,22 @@ mod tests {
         failed.add_drawings(Err("timed out".to_string()));
         assert!(!failed.is_complete_for(Kind::Drawing));
         assert!(failed.is_complete_for(Kind::Document));
+    }
+
+    #[test]
+    fn one_list_holds_every_kind_of_item() {
+        let list: SyncList = serde_json::from_value(json!({
+            "folders": [{ "id": "f", "name": "Notes", "parent_id": null }],
+            "documents": [{ "id": "d", "name": "Paper", "folder_id": "f", "updated_at": "now" }],
+            "projects": [{ "id": "p", "name": "Thesis", "folder_id": null, "updated_at": "now" }],
+            "drawings": [{ "id": "s", "name": "Sketch", "folder_id": null, "updated_at": "now" }]
+        }))
+        .unwrap();
+        let snapshot = Snapshot::from(list);
+        assert!(snapshot.folder("f").is_some());
+        assert_eq!(snapshot.find(Kind::Document, "d").unwrap().folder_id.as_deref(), Some("f"));
+        assert!(snapshot.find(Kind::Project, "p").is_some() && snapshot.find(Kind::Drawing, "s").is_some());
+        assert!(snapshot.is_complete_for(Kind::Drawing));
     }
 
     #[test]

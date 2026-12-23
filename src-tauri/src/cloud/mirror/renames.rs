@@ -137,7 +137,7 @@ impl SpaceSync<'_> {
     }
 
     pub fn new_entries(&self) -> Vec<LocalEntry> {
-        self.local_entries().into_iter().filter(|entry| self.is_new(&entry.path)).collect()
+        self.local_entries().iter().filter(|entry| self.is_new(&entry.path)).cloned().collect()
     }
 
     pub fn matching_paths(&self, record: &Record, entries: &[LocalEntry]) -> Vec<String> {

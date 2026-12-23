@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use rusqlite::{params, Row};
 
 use crate::db::Store;
@@ -94,6 +96,29 @@ pub fn load(store: &Store, space: &str) -> Result<Vec<Record>, String> {
     Ok(rows.into_iter().flatten().collect())
 }
 
+#[derive(Default)]
+pub struct KnownPaths {
+    pub linked: HashSet<String>,
+    pub projects: HashSet<String>,
+    pub of_other_accounts: HashSet<String>,
+}
+
+pub fn known_paths(store: &Store) -> Result<KnownPaths, String> {
+    const LINKED: &str = "SELECT path FROM document_links UNION SELECT path FROM projects WHERE cloud_project_id IS NOT NULL";
+    store.with(|connection| {
+        let paths = |query: &str, values: &[&dyn rusqlite::ToSql]| {
+            let mut statement = connection.prepare(query)?;
+            let rows = statement.query_map(values, |row| row.get(0))?;
+            rows.collect::<rusqlite::Result<HashSet<String>>>()
+        };
+        Ok(KnownPaths {
+            linked: paths(LINKED, &[])?,
+            projects: paths("SELECT path FROM projects", &[])?,
+            of_other_accounts: paths("SELECT DISTINCT path FROM mirror_items WHERE account_key <> ?1", &[&account()])?,
+        })
+    })
+}
+
 pub fn request_delete(store: &Store, path: &str, requested: bool) -> Result<(), String> {
     store.with(|connection| {
         connection.execute(
@@ -183,4 +208,29 @@ pub fn shift_synced_paths(store: &Store, from: &str, to: &str) -> Result<(), Str
         )?;
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::accounts::saved::in_account;
+    use crate::db::Secrets;
+    use crate::drive::workspace::ProjectMeta;
+
+    #[test]
+    fn known_paths_hold_links_projects_and_other_accounts() {
+        let store = Store::in_memory(Secrets::in_memory(false));
+        store.save_document_link("Sync/a.typ", "1", "hash", "owner", "").unwrap();
+        store.save_meta("Sync/local", &ProjectMeta::default()).unwrap();
+        store.save_meta("Sync/linked", &ProjectMeta { cloud_project_id: Some("2".to_string()), ..ProjectMeta::default() }).unwrap();
+        for account_key in ["ada", "bob"] {
+            let drawing = Record::new(Kind::Drawing, "3", &format!("Sync/{account_key}.excalidraw"), "sketch", None);
+            in_account(account_key, || save(&store, "personal", &drawing)).unwrap();
+        }
+
+        let known = in_account("ada", || known_paths(&store)).unwrap();
+        assert_eq!(known.linked, HashSet::from(["Sync/a.typ".to_string(), "Sync/linked".to_string()]));
+        assert_eq!(known.projects, HashSet::from(["Sync/local".to_string(), "Sync/linked".to_string()]));
+        assert_eq!(known.of_other_accounts, HashSet::from(["Sync/bob.excalidraw".to_string()]));
+    }
 }

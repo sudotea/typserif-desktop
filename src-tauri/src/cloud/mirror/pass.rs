@@ -4,6 +4,7 @@ use super::account_folders::OtherFolder;
 use super::cloud::{Connection, Snapshot};
 use super::extra_folders::ExtraFolder;
 use super::layout::{safe_name, Layout, SHARED_FOLDER, TEAMS_FOLDER};
+use super::local_memory::LocalMemory;
 use super::records;
 use super::space::{Features, MirrorReport, SpaceSync};
 use crate::db::Store;
@@ -39,8 +40,14 @@ fn plans(connection: &Connection, root: &str, report: &mut MirrorReport) -> Vec<
     plans
 }
 
-fn snapshot(connection: &Connection, plan: &SpacePlan) -> Result<Snapshot, String> {
-    if plan.shared { connection.shared_snapshot() } else { connection.owned_snapshot() }
+fn snapshot(connection: &Connection, plan: &SpacePlan, features: Features) -> Result<Snapshot, String> {
+    if features.sync_list {
+        connection.listed_snapshot(plan.shared)
+    } else if plan.shared {
+        connection.shared_snapshot()
+    } else {
+        connection.owned_snapshot()
+    }
 }
 
 pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: &str, extras: &[ExtraFolder], others: &[OtherFolder]) -> MirrorReport {
@@ -55,6 +62,7 @@ pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: 
     let features = Features {
         renames: features.iter().any(|feature| feature == "renames"),
         drawings: features.iter().any(|feature| feature == "drawing-scenes"),
+        sync_list: features.iter().any(|feature| feature == "sync-list"),
     };
     let connection = Connection { server_url, token };
     let root_layout = Layout { app, store, base: root.clone() };
@@ -77,7 +85,7 @@ pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: 
             report.problems.push(format!("{}: {error}", plan.base));
             continue;
         }
-        let space_report = in_space(plan.team_id.clone(), || match snapshot(&connection, &plan) {
+        let space_report = in_space(plan.team_id.clone(), || match snapshot(&connection, &plan, features) {
             Ok(snapshot) => SpaceSync {
                 layout,
                 cloud: &connection,
@@ -89,6 +97,7 @@ pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: 
                 features,
                 snapshot,
                 records: Vec::new(),
+                local: LocalMemory::default(),
                 missing_kinds: Vec::new(),
                 report: MirrorReport::default(),
             }

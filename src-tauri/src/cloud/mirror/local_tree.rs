@@ -8,6 +8,7 @@ use crate::join_path;
 
 const RESERVED_AT_ROOT: [&str; 3] = [TEAMS_FOLDER, SHARED_FOLDER, TRASH_FOLDER];
 
+#[derive(Clone)]
 pub struct LocalEntry {
     pub kind: Kind,
     pub path: String,
@@ -24,7 +25,7 @@ impl SpaceSync<'_> {
             return None;
         }
         if full.is_dir() {
-            let is_project = is_project_dir(full) || self.layout.store.has_project(path).unwrap_or(false);
+            let is_project = is_project_dir(full) || self.is_known_project(path);
             return Some(if is_project { Kind::Project } else { Kind::Folder });
         }
         if is_document_file(path) {
@@ -33,7 +34,7 @@ impl SpaceSync<'_> {
         (path.to_lowercase().ends_with(DRAWING_EXTENSION) && self.features.drawings).then_some(Kind::Drawing)
     }
 
-    pub fn local_entries(&self) -> Vec<LocalEntry> {
+    pub fn read_local_entries(&self) -> Vec<LocalEntry> {
         let mut entries = Vec::new();
         self.collect_entries(&self.layout.base, &mut entries);
         for extra in &self.extras {

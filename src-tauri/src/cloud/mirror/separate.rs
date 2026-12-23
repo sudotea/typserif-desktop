@@ -2,7 +2,6 @@ use super::account_folders::OtherFolder;
 use super::layout::{file_name, is_inside, local_name, parent_of};
 use super::records::{self, Kind, Record};
 use super::space::SpaceSync;
-use crate::join_path;
 
 fn place_in_drive(path: &str, other: &OtherFolder) -> String {
     let inside = path[other.path.len()..].trim_start_matches('/');
