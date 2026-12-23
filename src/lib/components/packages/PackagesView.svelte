@@ -3,7 +3,9 @@
   import { onMount } from "svelte";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
   import PackageCard from "./PackageCard.svelte";
+  import PackageAccessModal from "./PackageAccessModal.svelte";
   import ServerPackageCard from "./ServerPackageCard.svelte";
+  import { canManagePackage, type PackageVisibility } from "#lib/ts/package-access";
   import { listServerPackages, matchesServerPackage, type ServerPackage } from "#lib/ts/server-packages";
   import ConfirmModal from "../ConfirmModal.svelte";
   import EmptyState from "../drive/EmptyState.svelte";
@@ -21,6 +23,7 @@
   let loading = $state(true);
   let searchQuery = $state("");
   let visibleServerPackages = $derived(serverPackages.filter((pack) => pack.latest_version && matchesServerPackage(pack, searchQuery.trim())));
+  let managedPackage = $state<ServerPackage | null>(null);
   let pendingRemoval = $state<{ name: string; version: string } | null>(null);
 
   let visiblePackages = $derived(packages.filter((pack) => matchesPackageQuery(pack, searchQuery)));
@@ -34,6 +37,10 @@
       setError(error);
     }
     loading = false;
+  }
+
+  function updateVisibility(packageId: string, visibility: PackageVisibility) {
+    serverPackages = serverPackages.map((pack) => (pack.id === packageId ? { ...pack, visibility } : pack));
   }
 
   async function openFolder() {
@@ -118,12 +125,17 @@
       <h2 class="section-label pb-2 pt-6">On your server</h2>
       <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {#each visibleServerPackages as pack (pack.id)}
-          <ServerPackageCard {pack} />
+          <ServerPackageCard {pack} onmanageaccess={canManagePackage(pack) ? () => (managedPackage = pack) : undefined} />
         {/each}
       </div>
     {/if}
   </div>
 </div>
+
+{#if managedPackage}
+  {@const pack = managedPackage}
+  <PackageAccessModal {pack} onchanged={(visibility) => updateVisibility(pack.id, visibility)} onclose={() => (managedPackage = null)} />
+{/if}
 
 {#if pendingRemoval}
   <ConfirmModal

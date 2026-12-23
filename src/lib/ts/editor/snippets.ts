@@ -1,32 +1,62 @@
 import { get, writable } from "svelte/store";
 import { snippet, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
+import { activeAccountKey } from "#lib/ts/active-account";
 import { reviewRequest } from "#lib/ts/review/client";
+import { contentToolsRequest } from "#lib/ts/content-tools";
 import type { EditorFileKind } from "./file-kind";
 
-export interface Snippet {
-  id: string;
-  owner_name: string | null;
+export type SnippetLanguage = "any" | "typst" | "latex";
+
+export interface SnippetDraft {
+  account_id: string;
   name: string;
   shortcut: string;
   body: string;
-  language: "any" | "typst" | "latex";
+  language: SnippetLanguage;
+}
+
+export interface Snippet extends SnippetDraft {
+  id: string;
+  owner_name: string | null;
+  can_edit: boolean;
 }
 
 const MINIMUM_TYPED = 2;
 
 export const snippetsStore = writable<Snippet[]>([]);
-let loaded = false;
+let loadedAccount: string | null = null;
 
 export async function loadSnippets(force = false) {
-  if (loaded && !force) return;
-  loaded = true;
-  try {
-    snippetsStore.set(await reviewRequest<Snippet[]>("GET", "/snippets"));
-  } catch {
-    snippetsStore.set([]);
-    loaded = false;
-  }
+  const accountKey = activeAccountKey();
+  if (loadedAccount === accountKey && !force) return;
+  loadedAccount = accountKey;
+  const snippets = await reviewRequest<Snippet[]>("GET", "/snippets").catch(() => null);
+  if (loadedAccount !== accountKey) return;
+  snippetsStore.set(snippets ?? []);
+  if (!snippets) loadedAccount = null;
+}
+
+export function forgetSnippets() {
+  loadedAccount = null;
+  snippetsStore.set([]);
+}
+
+const snippetPath = (snippetId: string) => `/snippets/${encodeURIComponent(snippetId)}`;
+
+export async function createSnippet(draft: SnippetDraft) {
+  await contentToolsRequest("POST", "/snippets", draft);
+  await loadSnippets(true);
+}
+
+export async function updateSnippet(snippetId: string, draft: SnippetDraft) {
+  await contentToolsRequest("PUT", snippetPath(snippetId), draft);
+  await loadSnippets(true);
+}
+
+export async function deleteSnippet(snippetId: string) {
+  await contentToolsRequest("DELETE", snippetPath(snippetId));
+  await loadSnippets(true);
 }
 
 export function snippetsFor(fileKind: EditorFileKind): Snippet[] {

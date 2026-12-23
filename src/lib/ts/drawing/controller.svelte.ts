@@ -8,6 +8,7 @@ import { createDrawingEntry, localShapeLibrary, readLocalDrawing, readSceneFile,
 import type { OpenDrawing } from "./open.svelte";
 import { imageFileName, sceneVersion, type DrawingExporter, type Scene, type ShapeLibrary } from "./scene";
 import { DrawingSession, PNG_ENABLED_KEY } from "./session";
+import { isDrawingTemplate, ownTemplateId, setDrawingTemplate, templateScene } from "./own-templates";
 import { templateShapes } from "./templates";
 
 const LOCAL_SAVE_DELAY_MS = 1500;
@@ -20,6 +21,7 @@ export class DrawingController {
   canEdit = $state(true);
   keepPng = $state(false);
   saving = $state(false);
+  isTemplate = $state(false);
   readonly session: DrawingSession | null = null;
   readonly initialScene: Promise<Scene>;
   readonly library: Promise<ShapeLibrary>;
@@ -75,12 +77,40 @@ export class DrawingController {
   ready(exporter: DrawingExporter) {
     this.exporter = exporter;
     if (!this.canEdit) return;
-    if (this.template) {
-      setTimeout(() => {
-        if (exporter.isEmpty()) exporter.importShapes(templateShapes(this.template ?? ""));
-      }, TEMPLATE_DELAY_MS);
-    }
+    if (this.template) this.applyTemplate(exporter, this.template);
     if (this.isCloud || this.missingImages) setTimeout(() => this.saveNow(), FIRST_SAVE_DELAY_MS);
+  }
+
+  private async applyTemplate(exporter: DrawingExporter, template: string) {
+    const ownTemplate = ownTemplateId(template);
+    try {
+      const [scene] = await Promise.all([
+        ownTemplate ? templateScene(ownTemplate) : null,
+        new Promise((resolve) => setTimeout(resolve, TEMPLATE_DELAY_MS)),
+      ]);
+      if (this.closed || !exporter.isEmpty()) return;
+      if (scene) exporter.importScene(scene);
+      else exporter.importShapes(templateShapes(template));
+    } catch (error) {
+      setError(error);
+    }
+  }
+
+  async loadTemplateState() {
+    if (this.drawing.kind !== "cloud") return;
+    this.isTemplate = await isDrawingTemplate(this.drawing.id).catch(() => false);
+  }
+
+  async toggleTemplate() {
+    if (this.drawing.kind !== "cloud") return;
+    const enabled = !this.isTemplate;
+    try {
+      await setDrawingTemplate(this.drawing.id, enabled);
+      this.isTemplate = enabled;
+      setStatus(enabled ? `'${this.title}' is now a template for new drawings` : `'${this.title}' is no longer a template`);
+    } catch (error) {
+      setError(error);
+    }
   }
 
   changed(elements: readonly SceneElement[]) {

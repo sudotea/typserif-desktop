@@ -34,6 +34,8 @@ struct PackageFile {
 #[derive(Serialize, Deserialize)]
 pub struct ServerPackage {
     pub id: String,
+    #[serde(default)]
+    pub owner_id: Option<String>,
     pub namespace: String,
     pub name: String,
     pub description: Option<String>,

@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 export interface ServerPackage {
   id: string;
+  owner_id: string | null;
   namespace: string;
   name: string;
   description: string | null;

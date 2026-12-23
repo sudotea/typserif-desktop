@@ -22,6 +22,11 @@
     await closeDrawing();
   }
 
+  function toggleMenu() {
+    menuOpen = !menuOpen;
+    if (menuOpen) controller.loadTemplateState();
+  }
+
   function run(action: () => void) {
     menuOpen = false;
     action();
@@ -61,7 +66,7 @@
     </span>
 
     <div class="relative" data-drawing-menu>
-      <button class="icon-btn" aria-label="Drawing options" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
+      <button class="icon-btn" aria-label="Drawing options" aria-haspopup="menu" aria-expanded={menuOpen} onclick={toggleMenu}>
         <Icon icon="mdi:dots-vertical" class="text-lg" />
       </button>
       {#if menuOpen}
@@ -73,6 +78,11 @@
             <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-[var(--color-surface-sunken)]" onclick={() => run(() => controller.toggleKeepPng())}>
               <Icon icon={controller.keepPng ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline"} /> Also keep a PNG version (for LaTeX)
             </button>
+            {#if controller.isCloud}
+              <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-[var(--color-surface-sunken)]" onclick={() => run(() => controller.toggleTemplate())}>
+                <Icon icon={controller.isTemplate ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline"} /> Use as a template for new drawings
+              </button>
+            {/if}
           {/if}
           {#if controller.isCloud}
             <button role="menuitem" class="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-[var(--color-surface-sunken)]" onclick={() => run(() => controller.saveCopyToWorkspace())}>

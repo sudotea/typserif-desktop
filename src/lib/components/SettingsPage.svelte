@@ -11,6 +11,8 @@
   import EditorSection from "./settings/EditorSection.svelte";
   import CitationsSection from "./settings/CitationsSection.svelte";
   import GitSection from "./settings/GitSection.svelte";
+  import PublicLinksSection from "./settings/PublicLinksSection.svelte";
+  import SnippetsSection from "./settings/SnippetsSection.svelte";
   import SystemSection from "./settings/SystemSection.svelte";
   import AccountAvatar from "./AccountAvatar.svelte";
   import * as api from "#lib/ts/api";
@@ -65,6 +67,8 @@
     | "accessibility"
     | "account"
     | "citations"
+    | "snippets"
+    | "public-links"
     | "git"
     | "system"
     | "lsp"
@@ -78,6 +82,8 @@
     { id: "accessibility", label: "Accessibility", icon: "ph:wheelchair" },
     { id: "account", label: "Account", icon: "ph:user-circle" },
     { id: "citations", label: "Citations", icon: "ph:quotes" },
+    { id: "snippets", label: "Snippets", icon: "ph:text-aa" },
+    { id: "public-links", label: "Public links", icon: "ph:globe" },
     { id: "git", label: "Git", icon: "ph:git-branch" },
     { id: "system", label: "System", icon: "ph:desktop-tower" },
     { id: "lsp", label: "Language Server", icon: "ph:plugs-connected" },
@@ -620,6 +626,10 @@
         {:else if section === "git"}
           <GitSection {fieldClass} />
         {:else if section === "system"}
+        {:else if section === "snippets"}
+          <SnippetsSection {onsignin} />
+        {:else if section === "public-links"}
+          <PublicLinksSection {onsignin} />
           <SystemSection />
         {:else if section === "lsp"}
           <SettingsHeader title="Language Server" description="Autocomplete, diagnostics and hover help from tinymist." icon="ph:plugs-connected" />
