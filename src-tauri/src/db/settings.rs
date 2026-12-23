@@ -144,6 +144,6 @@ mod tests {
     #[test]
     fn the_page_gets_only_the_key_of_the_active_account() {
         let shown = serde_json::to_string(&signed_in_settings().for_page()).unwrap();
-        assert!(shown.contains("first") && !shown.contains("second"));
+        assert!(shown.contains("\"first\"") && !shown.contains("\"second\""));
     }
 }
