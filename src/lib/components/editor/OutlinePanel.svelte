@@ -1,14 +1,17 @@
 <script lang="ts">
+  import type { EditorView } from "@codemirror/view";
   import Icon from "@iconify/svelte";
   import { parseOutline, type OutlineEntry } from "#lib/ts/editor/outline";
+  import { OutlineDrag } from "#lib/ts/editor/outline-drag.svelte";
 
   interface Props {
     content: string;
     filePath: string;
+    view: EditorView | null;
     onjump: (offset: number) => void;
   }
 
-  let { content, filePath, onjump }: Props = $props();
+  let { content, filePath, view, onjump }: Props = $props();
 
   const REFRESH_DELAY_MS = 200;
   const COLLAPSED_KEY = "outline-collapsed";
@@ -19,6 +22,19 @@
   let collapsed = $state(localStorage.getItem(COLLAPSED_KEY) === "true");
   let panelHeight = $state(200);
   let topDepth = $derived(Math.min(...entries.map((entry) => entry.depth)));
+
+  const drag = new OutlineDrag({ view: () => view, filePath: () => filePath, entries: () => entries });
+
+  function moveWithKeys(event: KeyboardEvent, entry: OutlineEntry) {
+    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    event.preventDefault();
+    drag.moveBeside(entry, event.key === "ArrowUp" ? "up" : "down");
+  }
+
+  function dropLine(entry: OutlineEntry, next: OutlineEntry | undefined) {
+    if (drag.isLineAbove(entry)) return "shadow-[inset_0_2px_0_var(--color-accent)]";
+    return drag.isLineBelow(next) ? "shadow-[inset_0_-2px_0_var(--color-accent)]" : "";
+  }
 
   $effect(() => {
     const text = content;
@@ -60,12 +76,18 @@
   </div>
   {#if !collapsed}
     <div class="scroll-thin overflow-y-auto pb-1" style="height: {panelHeight}px">
-      {#each entries as entry (entry.offset)}
+      {#each entries as entry, index (entry.offset)}
         <button
-          class="w-full truncate py-1 pr-2 text-left text-xs text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-ink)]"
+          draggable={view !== null}
+          class="{drag.dragged === entry.offset ? 'opacity-40' : ''} {dropLine(entry, entries[index + 1])} w-full truncate py-1 pr-2 text-left text-xs text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-ink)]"
           style="padding-left: {0.75 + (entry.depth - topDepth) * 0.75}rem"
-          title={entry.title}
+          title="{entry.title} (drag, or Alt and an arrow key, to move the section)"
           onclick={() => onjump(entry.offset)}
+          onkeydown={(event) => moveWithKeys(event, entry)}
+          ondragstart={(event) => drag.start(event, entry)}
+          ondragover={(event) => drag.over(event, entry, entries[index + 1])}
+          ondrop={(event) => drag.drop(event)}
+          ondragend={() => drag.end()}
         >
           {entry.title}
         </button>

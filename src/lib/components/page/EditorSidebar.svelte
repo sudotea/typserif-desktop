@@ -78,7 +78,7 @@
       onimport={(parent) => importFiles(parent)}
     />
     {#if app.activePath && /\.(typ|tex|md|markdown)$/i.test(app.activePath)}
-      <OutlinePanel content={app.editorContent} filePath={app.activePath} onjump={(offset) => view && revealOffset(view, offset)} />
+      <OutlinePanel content={app.editorContent} filePath={app.activePath} {view} onjump={(offset) => view && revealOffset(view, offset)} />
     {/if}
   </div>
 {/if}
