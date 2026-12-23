@@ -154,7 +154,9 @@ Inside the workspace:
 | `<workspace>/.assets/` | Shared images and fonts available to every project. |
 | `<project>/.typst-desktop.json` | Marks a folder as a project when it has no `typst.toml`, such as a LaTeX project. |
 
-Application data — settings, sync state, Git links and tokens, the thumbnail cache, and the last preview of up to 30 documents — is kept in a SQLite database in the platform's app-data directory. Documents themselves are never stored there.
+Application data (settings, sync state, Git links, the thumbnail cache, earlier versions of your files, and the last preview of up to 30 documents) is kept in a SQLite database in the platform's app-data directory. The documents in your workspace stay ordinary files.
+
+Sign-in keys, Git tokens and the Zotero key are kept in the system keychain: Keychain on macOS, Credential Manager on Windows, and the Secret Service, such as GNOME Keyring or KWallet, on Linux. Keys saved by an older version move there when the app starts. Without a keychain they stay in the database, which only your user account can read. If you go back to an older version of the app after the move, sign in and add your tokens again.
 
 Packages installed in the `@local` namespace live in the standard Typst package folder, shared with the Typst CLI and tinymist:
 
@@ -174,6 +176,8 @@ Packages installed in the `@local` namespace live in the standard Typst package 
 | Accessibility | Text size, reduced motion and high contrast. |
 | Account | Typserif server, sign in and out, automatic sync interval. |
 | Citations | Connect or disconnect Zotero with an API key. |
+| Snippets | Create and change your snippets and your teams' snippets. |
+| Public links | See, copy, rename and remove your public links. |
 | Git | Connect accounts for GitHub, GitLab and other Git servers, and manage the Typserif Desktop SSH key. |
 | System | Tray icon, launch at login and the optional Tectonic download for full LaTeX. |
 | Language Server | Status of the bundled `tinymist` language server. |
@@ -212,7 +216,7 @@ Open **Citations** from the Insert group of the editor toolbar.
 
 - **Add reference**: Paste a DOI, arXiv ID, PubMed ID (PMID), PMC ID or Semantic Scholar paper ID, or a link to any of them, pick a bibliography file or name a new one, then **Look up** and **Add to** the file. Files ending in `.bib` get BibTeX entries and `.yml` or `.yaml` files get Hayagriva entries. **Insert citation** puts `@key`, or `\cite{key}` in a LaTeX file, at the cursor.
 - **Library**: Search the reference library on this device, and when signed in your Typserif and team libraries, and **Cite** a reference. It is added to the bibliography file and cited at the cursor. References already in the file are skipped.
-- **Zotero**: Connect Zotero once in **Settings → Citations** with a read-only API key from zotero.org. The key is stored on this computer. In the **Zotero** tab, pick a library, an optional collection and a file, then **Sync to** it. The refresh button updates the file later. Syncing replaces the whole file, so keep your own entries in a separate one.
+- **Zotero**: Connect Zotero once in **Settings → Citations** with a read-only API key from zotero.org. The key is stored in the system [keychain](#storage). In the **Zotero** tab, pick a library, an optional collection and a file, then **Sync to** it. The refresh button updates the file later. Syncing replaces the whole file, so keep your own entries in a separate one.
 
 The **References** page in the sidebar manages a library kept on this device, which works without an account, and, when signed in, the same libraries as the web: collections, search, editing, adding by DOI, arXiv or PubMed, importing BibTeX, RIS or CSL JSON files, and exporting a `.bib` file.
 
@@ -222,7 +226,7 @@ Bibliography files are ordinary files in the project or next to a single documen
 
 Cloud features are optional. Without an account the app is entirely local.
 
-1. Open **Settings**, go to **Account**, enter your Typserif server URL, and click **Open sign-in page**. Sign in to Typserif in your browser, copy the one-time key it shows, paste it into the app and click **Connect**.
+1. Open **Settings**, go to **Account**, enter your Typserif server URL, and click **Open sign-in page**. Sign in to Typserif in your browser, copy the one-time key it shows, paste it into the app and click **Connect**. The app warns you when the address starts with `http://` and is not this computer, because others on the network could read your sign-in and documents.
 2. Switch the file viewer to **Cloud**.
 
 The cloud view has two places to look. **Home** shows your folders, documents, projects, and uploaded images and fonts. **Shared with me** shows everything other people have shared with you, along with the role you were given.
@@ -300,7 +304,7 @@ Only document sources, bibliographies, images and fonts are synced. Everything e
 
 The server type is detected from the address. Pick GitHub or GitLab yourself for your own GitHub Enterprise or GitLab server.
 
-Private repositories and pushing need an access token with read and write access to the repository. Add a token to a single link, or connect an account in **Settings > Git** to use it for every link to that server. Tokens are stored on this computer.
+Private repositories and pushing need an access token with read and write access to the repository. Add a token to a single link, or connect an account in **Settings > Git** to use it for every link to that server. Tokens are stored in the system [keychain](#storage).
 
 SSH links use the keys, agent and SSH configuration of this computer. A key with a passphrase has to be in your SSH agent. You can also create a separate Typserif Desktop key in **Settings > Git** and add it to your Git server. Before linking, the app shows the fingerprint of the server key and asks you to trust it. If the server later uses another key, syncing stops until you check it again in the link settings.
 
@@ -319,7 +323,10 @@ Speaker notes come from [Touying](https://touying-typ.github.io/) `#speaker-note
 
 - Compiled pages, slides and speaker notes have scripts, event handlers, embedded HTML and unsafe links removed before they are shown.
 - The app runs under a content security policy that only allows its own scripts, the Typst compiler's WebAssembly, Google Fonts and the Iconify icon servers.
-- Tectonic is downloaded only when you ask for it, and is checked against a fixed checksum. It runs in untrusted mode with limits on time and file size, and on memory on Linux. It does not run in a file sandbox, so a LaTeX file can read other files on your computer.
+- Tectonic is downloaded only when you ask for it, and is checked against a fixed checksum. It runs in untrusted mode with limits on time and file size, and on memory on Linux. On Linux with kernel 5.13 or newer it can only read its own folder, system fonts and certificates. On Windows and macOS a LaTeX file can read other files on your computer.
+- Files converted into Typst with Pandoc cannot read other files on your computer. A LaTeX file that uses `\input` is converted without the files it points to.
+- Sign-in keys and tokens are kept in the system [keychain](#storage).
+- The quick note, preview and audience windows can only use the few app commands they need.
 - The presentation window gets only the permissions it needs to go full screen and close itself.
 
 ## Language Server
@@ -358,6 +365,8 @@ bun run tauri dev
 ```
 
 Shared front-end code is imported with `#lib/...`, mapped in `package.json` under `imports`. `#lib/ts/name` points to `src/lib/ts/name.ts`, so leave off the `.ts`. `#lib/components/Name.svelte` keeps its `.svelte`. A new folder under `src/lib` needs its own entry there, because TypeScript does not add extensions to `imports` targets.
+
+Larger parts are split into folders: calls to the Rust side are in `src/lib/ts/api/`, the app state in `src/lib/ts/state/`, the settings sections in `src/lib/components/settings/`, and the database in `src-tauri/src/db/`. Import from `#lib/ts/api` and `#lib/ts/state.svelte`, which export everything in their folders. A command used by a window other than the main one has to be listed in `src-tauri/src/system/window_access.rs`.
 
 Pull requests target `main` and need one approval and passing `frontend`, `backend` and `code-rules` checks. The `code-rules` check fails when a change adds code comments or emojis. Run it locally with `python3 .github/scripts/check_code_rules.py main`.
 
