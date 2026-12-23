@@ -4,6 +4,7 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import Modal from "./Modal.svelte";
   import * as api from "#lib/ts/api";
+  import { isUnencryptedAddress } from "#lib/ts/server-address";
 
   interface Props {
     serverUrl: string;
@@ -65,6 +66,12 @@
     <label class="flex flex-col gap-1 text-xs">
       <span class="font-medium text-[var(--color-ink-muted)]">Server</span>
       <input class={inputClass} bind:value={url} placeholder="https://drive.example.com" />
+      {#if isUnencryptedAddress(url)}
+        <span class="flex items-start gap-1 text-[11px] text-[var(--color-danger)]" role="alert">
+          <Icon icon="ph:lock-open" class="mt-0.5 shrink-0" />
+          This address is not encrypted. Others on the network can read your sign-in and documents. Use https:// if you can.
+        </span>
+      {/if}
     </label>
 
     <div class="flex flex-col gap-2 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface)] p-3">
