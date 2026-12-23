@@ -2,7 +2,6 @@
   import ConflictModal from "#lib/components/ConflictModal.svelte";
   import MissingFilesModal from "#lib/components/local/MissingFilesModal.svelte";
   import LoginModal from "#lib/components/LoginModal.svelte";
-  import SettingsPage from "#lib/components/SettingsPage.svelte";
   import { showActiveAccount } from "#lib/ts/account";
   import { close, dialogs } from "#lib/ts/page/dialogs.svelte";
   import {
@@ -28,7 +27,10 @@
     onclose={close}
   />
 {:else if dialog.kind === "settings"}
-  <SettingsPage initialSection={dialog.section} onclose={close} onsignin={() => (dialogs.current = { kind: "login" })} />
+  {const section = $derived(dialog.section)}
+  {#await import("#lib/components/SettingsPage.svelte") then { default: SettingsPage }}
+    <SettingsPage initialSection={section} onclose={close} onsignin={() => (dialogs.current = { kind: "login" })} />
+  {/await}
 {:else if dialog.kind === "conflicts"}
   <ConflictModal
     conflicts={app.conflicts}

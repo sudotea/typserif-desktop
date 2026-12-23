@@ -10,7 +10,6 @@
   import Editor from "#lib/components/Editor.svelte";
   import EditorToolbar from "#lib/components/EditorToolbar.svelte";
   import FileViewer from "#lib/components/FileViewer.svelte";
-  import PresentationMode from "#lib/components/PresentationMode.svelte";
   import Preview from "#lib/components/Preview.svelte";
   import ShortcutsPanel from "#lib/components/ShortcutsPanel.svelte";
   import Toasts from "#lib/components/Toasts.svelte";
@@ -32,9 +31,6 @@
   import SlashCommandPalette from "#lib/components/editor/SlashCommandPalette.svelte";
   import SourcePopupHeader from "#lib/components/editor/SourcePopupHeader.svelte";
   import InsertDialogs from "#lib/components/editor/insert/InsertDialogs.svelte";
-  import PackagesView from "#lib/components/packages/PackagesView.svelte";
-  import ReferencesView from "#lib/components/references/ReferencesView.svelte";
-  import FontsView from "#lib/components/fonts/FontsView.svelte";
   import AppDialogs from "#lib/components/page/AppDialogs.svelte";
   import AppHeader from "#lib/components/page/AppHeader.svelte";
   import AppNotices from "#lib/components/page/AppNotices.svelte";
@@ -52,7 +48,6 @@
   import ReviewLayer from "#lib/components/review/ReviewLayer.svelte";
   import ReviewPanel from "#lib/components/review/ReviewPanel.svelte";
   import SearchBar from "#lib/components/search/SearchBar.svelte";
-  import TemplatesView from "#lib/components/templates/TemplatesView.svelte";
   import PdfPageView from "#lib/components/viewer/PdfPageView.svelte";
   import FilePageView from "#lib/components/viewer/FilePageView.svelte";
   import FilePane from "#lib/components/viewer/FilePane.svelte";
@@ -352,7 +347,7 @@
 
 <svelte:window onfocus={() => void followOutsideDataChanges()} />
 
-<div class="flex h-screen flex-col" class:focus-mode={$focusModeStore}>
+<div class={["flex h-screen flex-col", { "focus-mode": $focusModeStore }]}>
   <div data-focus-hidden class="contents">
     <AppHeader view={editorView} bind:searchBar onpresent={(layout) => (presentationLayout = layout)} />
   </div>
@@ -382,11 +377,17 @@
             onviewfile={(paths, index) => (dialogs.viewer = { paths, index })}
           />
         {:else if app.scope === "packages"}
-          <PackagesView />
+          {#await import("#lib/components/packages/PackagesView.svelte") then { default: PackagesView }}
+            <PackagesView />
+          {/await}
         {:else if app.scope === "references"}
-          <ReferencesView />
+          {#await import("#lib/components/references/ReferencesView.svelte") then { default: ReferencesView }}
+            <ReferencesView />
+          {/await}
         {:else if app.scope === "fonts"}
-          <FontsView />
+          {#await import("#lib/components/fonts/FontsView.svelte") then { default: FontsView }}
+            <FontsView />
+          {/await}
         {:else if app.scope === "recent" && app.account}
           {#key app.account.user_id}
             <RecentView oncloneproject={(id, name) => (dialogs.current = { kind: "clone-cloud-project", id, name })} />
@@ -394,7 +395,9 @@
         {:else if app.scope === "trash" && app.account}
           <TrashView />
         {:else if app.scope === "templates"}
-          <TemplatesView oncreate={createTemplateEntry} />
+          {#await import("#lib/components/templates/TemplatesView.svelte") then { default: TemplatesView }}
+            <TemplatesView oncreate={createTemplateEntry} />
+          {/await}
         {:else}
           <CloudView
             ondownloaddocument={(documentId, title) =>
@@ -515,12 +518,12 @@
               <ReviewLayer view={editorView} title={app.target?.path.split("/").pop() ?? app.activePath} />
             {/key}
           {:else if app.target && app.activePath && isDrawingPath(app.activePath)}
-            {@const drawingPath = `${app.target.path}/${app.activePath}`}
+            {const drawingPath = $derived(`${app.target.path}/${app.activePath}`)}
             {#key drawingPath}
               <DrawingView drawing={{ kind: "local", path: drawingPath, name: app.activePath.replace(/\.excalidraw$/i, "") }} template={null} embedded />
             {/key}
           {:else if app.target && app.activePath}
-            {@const viewPath = `${app.target.path}/${app.activePath}`}
+            {const viewPath = $derived(`${app.target.path}/${app.activePath}`)}
             {#key viewPath}
               {#if api.isPdfPath(viewPath)}
                 <PdfView path={viewPath} />
@@ -614,12 +617,11 @@
 {/if}
 
 {#if presentationLayout && app.compiled}
-  <PresentationMode
-    mode={presentationLayout}
-    pages={app.compiled.pages}
-    notes={app.compiled.notes}
-    onclose={() => (presentationLayout = null)}
-  />
+  {const layout = $derived(presentationLayout)}
+  {const compiled = $derived(app.compiled)}
+  {#await import("#lib/components/PresentationMode.svelte") then { default: PresentationMode }}
+    <PresentationMode mode={layout} pages={compiled.pages} notes={compiled.notes} onclose={() => (presentationLayout = null)} />
+  {/await}
 {/if}
 
 {#if dialogs.viewer}
