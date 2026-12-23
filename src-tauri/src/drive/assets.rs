@@ -1,10 +1,11 @@
 use serde::Serialize;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use tauri::AppHandle;
 
 use crate::db::Store;
 use crate::fonts::shared::shared_fonts;
+use crate::drive::project_files::{read_file_cached, ProjectFiles};
 use crate::drive::workspace::workspace_root;
 
 pub const ASSETS_DIR: &str = ".assets";
@@ -94,7 +95,7 @@ pub fn list_assets(app: &AppHandle, store: &Store) -> Result<Vec<Asset>, String>
     Ok(assets)
 }
 
-pub fn font_families(files: &HashMap<String, Vec<u8>>) -> Vec<String> {
+pub fn font_families(files: &ProjectFiles) -> Vec<String> {
     let mut families = BTreeSet::new();
 
     for family in shared_fonts().family_names() {
@@ -234,12 +235,12 @@ pub fn delete_asset(app: &AppHandle, store: &Store, name: &str) -> Result<(), St
     std::fs::remove_file(path).map_err(|e| e.to_string())
 }
 
-pub fn asset_files(app: &AppHandle, store: &Store) -> HashMap<String, Vec<u8>> {
+pub fn asset_files(app: &AppHandle, store: &Store) -> ProjectFiles {
     let Ok(dir) = assets_dir(app, store) else {
-        return HashMap::new();
+        return ProjectFiles::new();
     };
 
-    let mut files = HashMap::new();
+    let mut files = ProjectFiles::new();
     let Ok(entries) = std::fs::read_dir(&dir) else {
         return files;
     };
@@ -252,7 +253,7 @@ pub fn asset_files(app: &AppHandle, store: &Store) -> HashMap<String, Vec<u8>> {
         if name.starts_with('.') {
             continue;
         }
-        if let Some(data) = crate::drive::workspace::read_file_cached(&entry.path()) {
+        if let Some(data) = read_file_cached(&entry.path()) {
             files.insert(name, data);
         }
     }

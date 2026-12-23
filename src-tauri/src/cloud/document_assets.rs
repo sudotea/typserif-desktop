@@ -7,7 +7,8 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::cloud::sync::{pull_document_file, DocumentFile};
 use crate::db::Store;
-use crate::drive::workspace::{content_hash, read_file_cached};
+use crate::drive::project_files::{read_file_cached, ProjectFiles};
+use crate::drive::workspace::content_hash;
 
 const FOLDER: &str = "document-assets";
 const UPDATED_EVENT: &str = "cloud://document-assets-updated";
@@ -34,9 +35,9 @@ fn save(app: &AppHandle, document_id: &str, name: &str, data: &[u8]) -> Result<(
     std::fs::rename(&unfinished, folder.join(file_name)).map_err(|error| error.to_string())
 }
 
-pub fn saved_files(app: &AppHandle, document_id: &str) -> HashMap<String, Vec<u8>> {
+pub fn saved_files(app: &AppHandle, document_id: &str) -> ProjectFiles {
     let Some(entries) = document_folder(app, document_id).and_then(|folder| std::fs::read_dir(folder).ok()) else {
-        return HashMap::new();
+        return ProjectFiles::new();
     };
     entries
         .filter_map(|entry| entry.ok())

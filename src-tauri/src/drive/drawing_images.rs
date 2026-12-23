@@ -1,12 +1,12 @@
-use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
-use std::hash::{Hash, Hasher};
 use std::sync::{Mutex, OnceLock};
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde_json::Value;
+use typst::foundations::Bytes;
 
 use super::drawings::{is_drawing_file, DRAWING_EXTENSION};
+use super::project_files::ProjectFiles;
 
 const IMAGES_KEY: &str = "typserif";
 const SVG_KEY: &str = "svg";
@@ -19,7 +19,7 @@ pub struct EmbeddedImages {
     pub png: Option<Vec<u8>>,
 }
 
-type ImageCache = Mutex<HashMap<String, (u64, Vec<(String, Vec<u8>)>)>>;
+type ImageCache = Mutex<HashMap<String, (Bytes, Vec<(String, Bytes)>)>>;
 
 fn collapse_runs(text: &str, matches: impl Fn(char) -> bool) -> String {
     let mut output = String::with_capacity(text.len());
@@ -78,14 +78,11 @@ pub fn with_images(scene: &str, svg: Option<&str>, png: Option<&[u8]>) -> String
     serde_json::to_string_pretty(&parsed).unwrap_or_else(|_| scene.to_string())
 }
 
-fn compile_images(path: &str, scene: &[u8]) -> Vec<(String, Vec<u8>)> {
+fn compile_images(path: &str, scene: &Bytes) -> Vec<(String, Bytes)> {
     static CACHE: OnceLock<ImageCache> = OnceLock::new();
-    let mut hasher = DefaultHasher::new();
-    scene.hash(&mut hasher);
-    let fingerprint = hasher.finish();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some((known, images)) = cache.lock().ok().and_then(|map| map.get(path).cloned()) {
-        if known == fingerprint {
+        if known == *scene {
             return images;
         }
     }
@@ -96,23 +93,23 @@ fn compile_images(path: &str, scene: &[u8]) -> Vec<(String, Vec<u8>)> {
     let embedded = embedded_images(scene);
     let mut images = Vec::new();
     if let Some(svg) = embedded.svg {
-        images.push((format!("{prefix}{}", image_name(title, "svg")), svg));
+        images.push((format!("{prefix}{}", image_name(title, "svg")), Bytes::new(svg)));
     }
     if let Some(png) = embedded.png {
-        images.push((format!("{prefix}{}", image_name(title, "png")), png));
+        images.push((format!("{prefix}{}", image_name(title, "png")), Bytes::new(png)));
     }
     if let Ok(mut map) = cache.lock() {
-        map.insert(path.to_string(), (fingerprint, images.clone()));
+        map.insert(path.to_string(), (scene.clone(), images.clone()));
     }
     images
 }
 
-pub fn drawing_svg(path: &str, scene: &[u8]) -> Option<Vec<u8>> {
+pub fn drawing_svg(path: &str, scene: &Bytes) -> Option<Bytes> {
     compile_images(path, scene).into_iter().find(|(name, _)| name.ends_with(".svg")).map(|(_, bytes)| bytes)
 }
 
-pub fn add_drawing_images(files: &mut HashMap<String, Vec<u8>>) {
-    let drawings: Vec<(String, Vec<u8>)> = files
+pub fn add_drawing_images(files: &mut ProjectFiles) {
+    let drawings: Vec<(String, Bytes)> = files
         .iter()
         .filter(|(path, _)| is_drawing_file(path))
         .map(|(path, scene)| (path.clone(), scene.clone()))

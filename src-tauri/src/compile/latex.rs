@@ -1,4 +1,6 @@
-use std::collections::HashMap;
+use typst::foundations::Bytes;
+
+use crate::drive::project_files::ProjectFiles;
 
 pub const LATEX_STARTER: &str = "\\documentclass{article}\n\\title{New Document}\n\\author{}\n\n\\begin{document}\n\\maketitle\n\n\\section{Introduction}\nStart writing here.\n\n\\end{document}\n";
 
@@ -28,7 +30,7 @@ fn image_argument(after_command: &str) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
-pub fn missing_images(entrypoint: &str, files: &HashMap<String, Vec<u8>>) -> Vec<String> {
+pub fn missing_images(entrypoint: &str, files: &ProjectFiles) -> Vec<String> {
     let source = files.get(entrypoint).map(|bytes| String::from_utf8_lossy(bytes)).unwrap_or_default();
     let mut missing = Vec::new();
     for name in source.split(IMAGE_COMMAND).skip(1).filter_map(image_argument) {
@@ -45,7 +47,7 @@ pub fn missing_images(entrypoint: &str, files: &HashMap<String, Vec<u8>>) -> Vec
     missing
 }
 
-pub fn with_generated_entrypoint(entrypoint: String, mut files: HashMap<String, Vec<u8>>) -> (String, HashMap<String, Vec<u8>>) {
+pub fn with_generated_entrypoint(entrypoint: String, mut files: ProjectFiles) -> (String, ProjectFiles) {
     if !is_latex_file(&entrypoint) {
         return (entrypoint, files);
     }
@@ -54,7 +56,7 @@ pub fn with_generated_entrypoint(entrypoint: String, mut files: HashMap<String, 
         .map(|bytes| String::from_utf8_lossy(bytes).to_string())
         .unwrap_or_default();
     let generated_path = format!("{}.latex-generated.typ", &entrypoint[..entrypoint.len() - ".tex".len()]);
-    files.insert(generated_path.clone(), latex_to_typst(&latex_source).into_bytes());
+    files.insert(generated_path.clone(), Bytes::from_string(latex_to_typst(&latex_source)));
     (generated_path, files)
 }
 
@@ -204,7 +206,7 @@ mod tests {
     #[test]
     fn missing_images_are_found_in_the_source() {
         let source = r"\includegraphics[width=5cm]{photo.jpg} \includegraphics{here.png} \includegraphics{logo}";
-        let files = HashMap::from([("main.tex".to_string(), source.as_bytes().to_vec()), ("here.png".to_string(), Vec::new())]);
+        let files = ProjectFiles::from([("main.tex".to_string(), Bytes::new(source)), ("here.png".to_string(), Bytes::new(Vec::<u8>::new()))]);
         assert_eq!(missing_images("main.tex", &files), ["photo.jpg", "logo.png", "logo.jpg", "logo.jpeg", "logo.pdf"]);
     }
 }

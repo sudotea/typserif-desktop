@@ -12,6 +12,7 @@ use typst::{Library, LibraryExt};
 use typst_kit::downloader::SystemDownloader;
 use typst_kit::packages::SystemPackages;
 
+use crate::drive::project_files::ProjectFiles;
 use crate::fonts::shared::shared_fonts;
 use crate::packages::builtin;
 use crate::packages::server as server_packages;
@@ -21,7 +22,7 @@ pub type SourceCache = Arc<Mutex<HashMap<FileId, Source>>>;
 pub struct ProjectWorld {
     library: typst::utils::LazyHash<Library>,
     main: FileId,
-    files: HashMap<String, Bytes>,
+    files: ProjectFiles,
     sources: SourceCache,
     book: typst::utils::LazyHash<FontBook>,
     fonts: Vec<Font>,
@@ -52,34 +53,32 @@ fn export_formats() -> [Format; 4] {
     ]
 }
 
-fn custom_fonts(name: &str, data: &[u8]) -> Vec<Font> {
-    type FontCache = Mutex<HashMap<(String, usize), Vec<Font>>>;
+fn custom_fonts(data: &Bytes) -> Vec<Font> {
+    type FontCache = Mutex<HashMap<Bytes, Vec<Font>>>;
     static CACHE: OnceLock<FontCache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let key = (name.to_string(), data.len());
 
     if let Ok(map) = cache.lock() {
-        if let Some(fonts) = map.get(&key) {
+        if let Some(fonts) = map.get(data) {
             return fonts.clone();
         }
     }
 
-    let fonts: Vec<Font> = Font::iter(Bytes::new(data.to_vec())).collect();
+    let fonts: Vec<Font> = Font::iter(data.clone()).collect();
 
     if let Ok(mut map) = cache.lock() {
-        map.insert(key, fonts.clone());
+        map.insert(data.clone(), fonts.clone());
     }
 
     fonts
 }
 
 impl ProjectWorld {
-    pub fn new(entrypoint: String, files: HashMap<String, Vec<u8>>, enable_html: bool) -> Self {
-        let files = files.into_iter().map(|(name, data)| (name, Bytes::new(data))).collect();
+    pub fn new(entrypoint: String, files: ProjectFiles, enable_html: bool) -> Self {
         Self::with_sources(entrypoint, files, enable_html, SourceCache::default())
     }
 
-    pub fn with_sources(entrypoint: String, files: HashMap<String, Bytes>, enable_html: bool, sources: SourceCache) -> Self {
+    pub fn with_sources(entrypoint: String, files: ProjectFiles, enable_html: bool, sources: SourceCache) -> Self {
         let main = project_file_id(&entrypoint)
             .unwrap_or_else(|| project_file_id("main.typ").expect("main.typ is a valid path"));
 
@@ -96,7 +95,7 @@ impl ProjectWorld {
                 .iter()
                 .any(|ext| lower.ends_with(ext))
             {
-                fonts.extend(custom_fonts(name, data));
+                fonts.extend(custom_fonts(data));
             }
         }
 

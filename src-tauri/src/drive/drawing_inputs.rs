@@ -6,6 +6,7 @@ use typst::foundations::{Bytes, Dict, Str, Value};
 
 use super::drawing_images::drawing_svg;
 use super::drawings::DRAWING_EXTENSION;
+use super::project_files::{read_file_cached, ProjectFiles};
 use super::workspace::{load_settings, workspace_root, Target};
 use crate::cloud::mirror::extra_folders::{self, ExtraFolder};
 use crate::cloud::mirror::layout::{safe_name, SHARED_FOLDER, TEAMS_FOLDER};
@@ -35,7 +36,7 @@ fn input_key(path: &str) -> String {
     format!("/{}{INPUT_SUFFIX}", name.trim_start_matches('/'))
 }
 
-fn requested_keys(files: &HashMap<String, Vec<u8>>) -> BTreeSet<String> {
+fn requested_keys(files: &ProjectFiles) -> BTreeSet<String> {
     let sources: Vec<&str> = files
         .iter()
         .filter(|(path, _)| path.ends_with(".typ"))
@@ -87,7 +88,7 @@ fn drawing_file(base: &Path, key: &str) -> PathBuf {
     file
 }
 
-pub fn add_drawing_inputs(app: &AppHandle, store: &Store, target: &Target, files: &mut HashMap<String, Vec<u8>>) {
+pub fn add_drawing_inputs(app: &AppHandle, store: &Store, target: &Target, files: &mut ProjectFiles) {
     let keys = requested_keys(files);
     if keys.is_empty() {
         return;
@@ -97,20 +98,20 @@ pub fn add_drawing_inputs(app: &AppHandle, store: &Store, target: &Target, files
     for key in &keys {
         let in_extra_folder = if is_personal { drawing_in_extra_folder(&extras, key) } else { None };
         let file = in_extra_folder.unwrap_or_else(|| drawing_file(&base, key));
-        let Ok(scene) = std::fs::read(&file) else { continue };
+        let Some(scene) = read_file_cached(&file) else { continue };
         if let Some(svg) = drawing_svg(&file.to_string_lossy(), &scene) {
             files.insert(format!("{INPUT_FOLDER}{}", key.trim_start_matches('/')), svg);
         }
     }
     let listed: Vec<&str> = keys.iter().map(String::as_str).collect();
-    files.insert(LOOKED_UP_FILE.to_string(), listed.join("\n").into_bytes());
+    files.insert(LOOKED_UP_FILE.to_string(), Bytes::from_string(listed.join("\n")));
 }
 
-pub fn add_values(files: &mut HashMap<String, Vec<u8>>, values: HashMap<String, String>) {
-    files.extend(values.into_iter().map(|(name, value)| (format!("{VALUES_FOLDER}{name}"), value.into_bytes())));
+pub fn add_values(files: &mut ProjectFiles, values: HashMap<String, String>) {
+    files.extend(values.into_iter().map(|(name, value)| (format!("{VALUES_FOLDER}{name}"), Bytes::from_string(value))));
 }
 
-pub fn sys_inputs(files: &HashMap<String, Bytes>) -> Dict {
+pub fn sys_inputs(files: &ProjectFiles) -> Dict {
     let mut entries: Vec<(String, Value)> = files
         .iter()
         .filter_map(|(path, data)| {
@@ -141,9 +142,8 @@ mod tests {
 
     #[test]
     fn values_are_text_inputs() {
-        let mut files = HashMap::new();
+        let mut files = ProjectFiles::new();
         add_values(&mut files, HashMap::from([("name".to_string(), "Ada".to_string())]));
-        let files = files.into_iter().map(|(path, data)| (path, Bytes::new(data))).collect();
         assert_eq!(sys_inputs(&files).get("name").ok(), Some(&Value::Str("Ada".into())));
     }
 

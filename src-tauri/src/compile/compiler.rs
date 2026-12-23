@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use typst::diag::Warned;
 use typst::format::Complete;
 use typst::layout::{Abs, Frame, FrameItem};
@@ -15,6 +14,7 @@ use crate::compile::latex;
 use crate::compile::pdf_standards::PdfVariant;
 use crate::compile::tectonic;
 use crate::compile::world::ProjectWorld;
+use crate::drive::project_files::ProjectFiles;
 
 const PAGE_GAP_PT: f64 = 10.0;
 
@@ -63,7 +63,7 @@ fn png_options(document: &PagedDocument) -> RenderOptions<Complete> {
 
 fn prepared_world(
     entrypoint: String,
-    files: HashMap<String, Vec<u8>>,
+    files: ProjectFiles,
     enable_html: bool,
 ) -> (ProjectWorld, bool) {
     let generated = latex::is_latex_file(&entrypoint);
@@ -71,7 +71,7 @@ fn prepared_world(
     (ProjectWorld::new(entrypoint, files, enable_html), !generated)
 }
 
-pub fn compile_first_page_svg(entrypoint: String, files: HashMap<String, Vec<u8>>) -> Result<String, String> {
+pub fn compile_first_page_svg(entrypoint: String, files: ProjectFiles) -> Result<String, String> {
     let (world, _) = prepared_world(entrypoint, files, false);
     let document = typst::compile::<PagedDocument>(&world)
         .output
@@ -82,7 +82,7 @@ pub fn compile_first_page_svg(entrypoint: String, files: HashMap<String, Vec<u8>
 
 fn exported_world(
     entrypoint: String,
-    files: HashMap<String, Vec<u8>>,
+    files: ProjectFiles,
 ) -> Result<(ProjectWorld, bool), Vec<Diagnostic>> {
     let generated = latex::is_latex_file(&entrypoint);
     let (entrypoint, files) = tectonic::typst_input(entrypoint, files)?;
@@ -91,7 +91,7 @@ fn exported_world(
 
 pub fn export_pdf(
     entrypoint: String,
-    files: HashMap<String, Vec<u8>>,
+    files: ProjectFiles,
     variant: PdfVariant,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
     if variant != PdfVariant::Plain && latex::is_latex_file(&entrypoint) {
@@ -118,7 +118,7 @@ pub fn export_pdf(
 
 pub fn export_png(
     entrypoint: String,
-    files: HashMap<String, Vec<u8>>,
+    files: ProjectFiles,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
     let (world, locatable) = exported_world(entrypoint, files)?;
 
@@ -142,7 +142,7 @@ pub fn export_png(
 
 pub fn export_svg(
     entrypoint: String,
-    files: HashMap<String, Vec<u8>>,
+    files: ProjectFiles,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
     let (world, locatable) = exported_world(entrypoint, files)?;
 
@@ -159,7 +159,7 @@ pub fn export_svg(
     }
 }
 
-pub fn page_svgs(entrypoint: String, files: HashMap<String, Vec<u8>>) -> Result<Vec<String>, Vec<Diagnostic>> {
+pub fn page_svgs(entrypoint: String, files: ProjectFiles) -> Result<Vec<String>, Vec<Diagnostic>> {
     let (world, locatable) = exported_world(entrypoint, files)?;
     let document = typst::compile::<PagedDocument>(&world)
         .output
@@ -170,7 +170,7 @@ pub fn page_svgs(entrypoint: String, files: HashMap<String, Vec<u8>>) -> Result<
 
 pub fn export_html(
     entrypoint: String,
-    files: HashMap<String, Vec<u8>>,
+    files: ProjectFiles,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
     let (world, locatable) = prepared_world(entrypoint, files, true);
 

@@ -12,7 +12,6 @@ use typst_layout::PagedDocument;
 use typst_svg::SvgOptions;
 
 use super::drawing;
-use super::files::ReusedFiles;
 use super::messages::{LiveMessage, LiveRequest};
 use super::saved::{self, SavedPreview};
 use crate::cloud::document_assets::{self, AssetDownloads};
@@ -50,7 +49,6 @@ impl Session {
             requests: receiver,
             next_request: None,
             latest: latest.clone(),
-            files: ReusedFiles::default(),
             sources: SourceCache::default(),
             held: HashSet::new(),
             downloads: AssetDownloads::default(),
@@ -81,7 +79,6 @@ struct Worker {
     requests: Receiver<LiveRequest>,
     next_request: Option<LiveRequest>,
     latest: LatestCompiled,
-    files: ReusedFiles,
     sources: SourceCache,
     held: HashSet<String>,
     downloads: AssetDownloads,
@@ -205,7 +202,7 @@ impl Worker {
                 return false;
             }
         };
-        let world = ProjectWorld::with_sources(entrypoint, self.files.refresh(files), false, self.sources.clone());
+        let world = ProjectWorld::with_sources(entrypoint, files, false, self.sources.clone());
         let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
         let document = match output {
             Ok(document) => document,
