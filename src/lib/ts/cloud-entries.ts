@@ -1,5 +1,6 @@
 import { isDataName } from "#lib/ts/data-table/data-file";
 import * as api from "./api";
+import type { CloudItem, EditableKind, RenamableItem } from "./cloud-items";
 import type { ShareItem } from "./sharing";
 import type { MenuAction } from "./menu-actions";
 import { itemTagNames } from "./tags";
@@ -64,10 +65,14 @@ export interface CloudHandlers {
   renameFile: (file: CloudFile) => void;
   deleteFile: (fileId: string) => void;
   share: (item: ShareItem) => void;
+  renameItem: (item: RenamableItem) => void;
+  duplicateItem: (item: CloudItem<EditableKind>) => void;
+  showDetails: (item: CloudItem) => void;
   preview: (kind: "document" | "project", id: string, name: string) => void;
   isStarred: (kind: "document" | "project", id: string) => boolean;
   toggleStar: (kind: "document" | "project", id: string) => void;
   canChangeSpace: () => boolean;
+  canDuplicate: () => boolean;
   editTags: (kind: CloudKind, id: string, name: string) => void;
 }
 
@@ -99,6 +104,19 @@ function canShare(role: string, handlers: CloudHandlers) {
 
 function shareAction(item: ShareItem, handlers: CloudHandlers): MenuAction {
   return { label: "Share", icon: "mdi:share-variant-outline", color: "text-sky-500", run: () => handlers.share(item) };
+}
+
+function renameAction(item: RenamableItem, handlers: CloudHandlers): MenuAction {
+  return { label: "Rename", icon: "mdi:pencil-outline", color: "text-yellow-500", run: () => handlers.renameItem(item) };
+}
+
+function duplicateActions(item: CloudItem<EditableKind>, handlers: CloudHandlers): MenuAction[] {
+  if (!handlers.canDuplicate()) return [];
+  return [{ label: "Duplicate", icon: "mdi:content-copy", color: "text-cyan-500", run: () => handlers.duplicateItem(item) }];
+}
+
+function detailsAction(item: CloudItem, handlers: CloudHandlers): MenuAction {
+  return { label: "Details", icon: "mdi:information-outline", color: "text-slate-500", run: () => handlers.showDetails(item) };
 }
 
 function previewAction(kind: "document" | "project", id: string, name: string, handlers: CloudHandlers): MenuAction {
@@ -134,6 +152,7 @@ export function folderEntry(folder: CloudFolder, handlers: CloudHandlers): Cloud
     actions: [
       { label: "Open", icon: "mdi:folder-open-outline", color: "text-yellow-500", run: () => handlers.openFolder(folder) },
       tagsAction("folder", folder.id, folder.name, handlers),
+      detailsAction({ kind: "folder", id: folder.id, name: folder.name }, handlers),
       ...(handlers.canChangeSpace()
         ? [
             { label: "Rename", icon: "mdi:pencil-outline", color: "text-yellow-500", run: () => handlers.renameFolder(folder) },
@@ -153,16 +172,19 @@ export function projectEntry(
   const open = linked
     ? () => handlers.openLocal(linked.path)
     : () => handlers.cloneProject(project.id, project.name);
+  const item: RenamableItem = { kind: "project", id: project.id, name: project.name, folderId: project.folder_id ?? null };
   const actions: MenuAction[] = [
     linked
       ? { label: "Open", icon: "mdi:open-in-new", color: "text-green-500", run: open }
       : { label: "Download to this device", icon: "mdi:download", color: "text-teal-500", run: open },
   ];
   actions.push(previewAction("project", project.id, project.name, handlers), starAction("project", project.id, handlers), tagsAction("project", project.id, project.name, handlers));
+  actions.push(...duplicateActions(item, handlers), detailsAction(item, handlers));
   if (canShare(project.role, handlers)) {
     actions.push(shareAction({ kind: "project", id: project.id, name: project.name }, handlers));
   }
   if (isOwnedHere(project.role, handlers)) {
+    actions.push(renameAction(item, handlers));
     actions.push({ label: "Publish as package", icon: "mdi:package-variant-closed", color: "text-indigo-500", run: () => handlers.publishProject(project.id, project.name) });
     actions.push({ label: "Delete", icon: "mdi:trash-can-outline", danger: true, run: () => handlers.deleteProject(project.id) });
   }
@@ -194,6 +216,7 @@ export function documentEntry(
   const open = linked
     ? () => handlers.openLocal(linked.path)
     : () => handlers.downloadDocument(document.id, document.title);
+  const item: RenamableItem = { kind: "document", id: document.id, name: document.title, folderId: document.folder_id ?? null };
   const actions: MenuAction[] = [
     linked
       ? { label: "Open", icon: "mdi:open-in-new", color: "text-green-500", run: open }
@@ -203,10 +226,12 @@ export function documentEntry(
     actions.push({ label: "Remove from this device", icon: "mdi:minus-circle-outline", color: "text-orange-500", run: () => handlers.removeDownload(linked.path) });
   }
   actions.push(previewAction("document", document.id, document.title, handlers), starAction("document", document.id, handlers), tagsAction("document", document.id, document.title, handlers));
+  actions.push(...duplicateActions(item, handlers), detailsAction(item, handlers));
   if (canShare(document.role, handlers)) {
     actions.push(shareAction({ kind: "document", id: document.id, name: document.title }, handlers));
   }
   if (isOwnedHere(document.role, handlers)) {
+    actions.push(renameAction(item, handlers));
     actions.push({ label: "Delete", icon: "mdi:trash-can-outline", danger: true, run: () => handlers.deleteDocument(document.id) });
   }
 
@@ -231,15 +256,19 @@ export function documentEntry(
 
 export function drawingEntry(drawing: CloudDocument, handlers: CloudHandlers): CloudEntry {
   const open = () => handlers.openDrawing(drawing);
+  const item: RenamableItem = { kind: "document", id: drawing.id, name: drawing.title, folderId: drawing.folder_id ?? null };
   const actions: MenuAction[] = [
     { label: "Open drawing", icon: "mdi:open-in-new", color: "text-green-500", run: open },
     starAction("document", drawing.id, handlers),
     tagsAction("document", drawing.id, drawing.title, handlers),
+    ...duplicateActions(item, handlers),
+    detailsAction(item, handlers),
   ];
   if (canShare(drawing.role, handlers)) {
     actions.push(shareAction({ kind: "document", id: drawing.id, name: drawing.title }, handlers));
   }
   if (isOwnedHere(drawing.role, handlers)) {
+    actions.push(renameAction(item, handlers));
     actions.push({ label: "Delete", icon: "mdi:trash-can-outline", danger: true, run: () => handlers.deleteDocument(drawing.id) });
   }
   return {
@@ -282,6 +311,7 @@ export function fileEntry(file: CloudFile, handlers: CloudHandlers): CloudEntry 
       { label: "Open", icon: "mdi:open-in-new", color: "text-green-500", run: () => handlers.openFile(file.id, file.name) },
       { label: "Add to assets", icon: "mdi:download", color: "text-teal-500", run: addToAssets },
       tagsAction("file", file.id, file.name, handlers),
+      detailsAction({ kind: "file", id: file.id, name: file.name }, handlers),
       ...(handlers.canChangeSpace()
         ? [
             { label: "Rename", icon: "mdi:pencil-outline", color: "text-yellow-500", run: () => handlers.renameFile(file) },

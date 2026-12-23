@@ -43,6 +43,9 @@
   } from "#lib/ts/state.svelte";
   import { driveSearch } from "#lib/ts/drive-search.svelte";
   import { cloudCreateItems } from "#lib/ts/page/create-items";
+  import type { CloudItem } from "#lib/ts/cloud-items";
+  import { duplicateCloudItem } from "#lib/ts/page/cloud-actions";
+  import { dialogs } from "#lib/ts/page/dialogs.svelte";
   import { openCloudDrawing } from "#lib/ts/drawing/open.svelte";
   import { teamIcon } from "#lib/ts/team-icons";
   import type { ShareItem } from "#lib/ts/sharing";
@@ -60,6 +63,8 @@
   import ShareModal from "../sharing/ShareModal.svelte";
   import SelectionArea from "../drive/SelectionArea.svelte";
   import CloudSelectionActions from "./CloudSelectionActions.svelte";
+  import IncomingTransfers from "./IncomingTransfers.svelte";
+  import ItemDetailsModal from "./ItemDetailsModal.svelte";
   import CloudListView from "./CloudListView.svelte";
   import CloudPreview from "./CloudPreview.svelte";
   import CloudRowCard from "./CloudRowCard.svelte";
@@ -110,6 +115,7 @@
   let filters = $state<CloudFilters>(readStoredPreference(FILTERS_KEY, defaultCloudFilters));
   let viewMode = $state<ViewMode>(readStoredPreference(VIEW_MODE_KEY, "grid"));
   let menu = $state<{ entry: CloudEntry; x: number; y: number } | null>(null);
+  let inspecting = $state<CloudItem | null>(null);
   let workspaceMenu = $state<{ x: number; y: number } | null>(null);
   let sharing = $state<ShareItem | null>(null);
   let previewing = $state<{ kind: "document" | "project"; id: string; name: string } | null>(null);
@@ -143,10 +149,14 @@
     downloadFile: (fileId, name) => ondownloadfile(fileId, name),
     openFile: (fileId, name) => onopenfile(fileId, name),
     renameFile: (file) => onrenamefile(file),
+    renameItem: (item) => (dialogs.current = { kind: "rename-cloud-item", item }),
+    duplicateItem: duplicateCloudItem,
+    showDetails: (item) => (inspecting = item),
     deleteFile: (fileId) => ondeletefile(fileId),
     share: (item) => (sharing = item),
     preview: (kind, id, name) => (previewing = { kind, id, name }),
     isStarred: (kind, id) => cloudStars.has(kind, id),
+    canDuplicate: canChangeActiveSpace,
     toggleStar: (kind, id) => cloudStars.toggle(kind, id),
     canChangeSpace: () => showActions,
     editTags: (kind, id, name) => tagPickerStore.set({ kind: kind === "drawing" ? "document" : kind, id, name }),
@@ -463,6 +473,10 @@
 
 {#if sharing}
   <ShareModal item={sharing} onclose={() => (sharing = null)} />
+{#if inspecting}
+  <ItemDetailsModal item={inspecting} onclose={() => (inspecting = null)} />
+{/if}
+
 {/if}
 
 {#if previewing}

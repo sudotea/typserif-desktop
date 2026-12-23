@@ -12,6 +12,7 @@ import {
 } from "#lib/ts/state.svelte";
 import * as api from "#lib/ts/api";
 import type { BrowseEntry, CloudFile, CloudFolder } from "#lib/ts/api";
+import { duplicateItem, renameItem, type CloudItem, type EditableKind, type RenamableItem } from "#lib/ts/cloud-items";
 import { pickFiles } from "#lib/ts/import";
 import { openCloudFilePage } from "#lib/ts/file-page.svelte";
 import { openCloudPdf } from "#lib/ts/pdf-page.svelte";
@@ -70,6 +71,20 @@ export const renameCloudFolder = (folder: CloudFolder, name: string) =>
   });
 
 export const deleteCloudFolder = (folder: CloudFolder) =>
+export const renameCloudItem = (item: RenamableItem, name: string) =>
+  guard(async () => {
+    await renameItem(item, name);
+    await refreshCloud();
+  });
+
+export const duplicateCloudItem = (item: CloudItem<EditableKind>) =>
+  guard(async () => {
+    const copiedHome = app.cloudFolder === "shared";
+    await duplicateItem(item);
+    await refreshCloud();
+    setStatus(copiedHome ? `Copied '${item.name}' to Home` : `Duplicated '${item.name}'`);
+  });
+
   guard(async () => {
     await api.cloudDeleteFolder(folder.id);
     await refreshCloud();

@@ -1,5 +1,6 @@
 import { setError } from "#lib/ts/state.svelte";
 import type { BrowseEntry, CloudFile, CloudFolder } from "#lib/ts/api";
+import type { RenamableItem } from "#lib/ts/cloud-items";
 import type { DocumentLanguage } from "#lib/ts/document-language";
 
 export type Dialog =
@@ -21,6 +22,7 @@ export type Dialog =
   | { kind: "new-cloud-document" }
   | { kind: "new-cloud-folder" }
   | { kind: "rename-cloud-folder"; folder: CloudFolder }
+  | { kind: "rename-cloud-item"; item: RenamableItem }
   | { kind: "delete-cloud-folder"; folder: CloudFolder }
   | { kind: "delete-cloud-project"; id: string }
   | { kind: "delete-cloud-document"; id: string }

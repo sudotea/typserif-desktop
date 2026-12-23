@@ -16,6 +16,7 @@
     publishCloudProject,
     renameCloudFile,
     renameCloudFolder,
+    renameCloudItem,
   } from "#lib/ts/page/cloud-actions";
 
   const dialog = $derived(dialogs.current);
@@ -57,6 +58,16 @@
     value={target.folder.name}
     confirmLabel="Rename"
     onsubmit={(name) => renameCloudFolder(target.folder, name)}
+    onclose={close}
+  />
+{:else if dialog.kind === "rename-cloud-item"}
+  {@const target = dialog}
+  <PromptModal
+    title="Rename {target.item.kind}"
+    label="New name"
+    value={target.item.name}
+    confirmLabel="Rename"
+    onsubmit={(name) => renameCloudItem(target.item, name)}
     onclose={close}
   />
 {:else if dialog.kind === "delete-cloud-folder"}
