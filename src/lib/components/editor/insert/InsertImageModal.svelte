@@ -5,6 +5,7 @@
   import { focusOnMount } from "#lib/ts/focus-on-mount";
   import type { ImageSource, PickableImage } from "#lib/ts/editor/image-sources";
   import * as api from "#lib/ts/api";
+  import { loadInParallel } from "#lib/ts/load-in-parallel";
 
   let { source, onInsert, onClose }: {
     source: ImageSource;
@@ -42,19 +43,16 @@
     inserting = false;
   }
 
-  async function loadPreviews(shown: PickableImage[], isCurrent: () => boolean) {
-    for (const { path } of shown) {
-      if (!isCurrent()) return;
-      if (requested.has(path)) continue;
-      requested.add(path);
-      const result = await api.thumbnail(path).catch(() => null);
-      if (result?.kind === "image") previews[path] = result.data;
-    }
+  async function loadPreview({ path }: PickableImage) {
+    if (requested.has(path)) return;
+    requested.add(path);
+    const result = await api.thumbnail(path);
+    if (result.kind === "image") previews[path] = result.data;
   }
 
   $effect(() => {
     let current = true;
-    void loadPreviews(visibleImages, () => current);
+    void loadInParallel(visibleImages, () => current, loadPreview);
     return () => (current = false);
   });
 

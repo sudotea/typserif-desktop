@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Icon from "@iconify/svelte";
   import Modal from "./Modal.svelte";
   import * as api from "#lib/ts/api";
+  import { loadInParallel } from "#lib/ts/load-in-parallel";
   import type { Resource } from "#lib/ts/api";
   import { formatSize } from "#lib/ts/file-size";
   import { pickFiles } from "#lib/ts/import";
@@ -53,22 +55,13 @@
 
   $effect(() => {
     const images = filtered.filter((resource) => resource.kind === "image");
+    const pending = untrack(() => images.filter((resource) => !previews[resource.path]));
     let cancelled = false;
 
-    (async () => {
-      for (const resource of images) {
-        if (cancelled) return;
-        if (previews[resource.path]) continue;
-        try {
-          const result = await api.thumbnail(resource.path);
-          if (!cancelled && result.kind === "image") {
-            previews[resource.path] = result.data;
-          }
-        } catch {
-          continue;
-        }
-      }
-    })();
+    loadInParallel(pending, () => !cancelled, async ({ path }) => {
+      const result = await api.thumbnail(path);
+      if (!cancelled && result.kind === "image") previews[path] = result.data;
+    });
 
     return () => {
       cancelled = true;

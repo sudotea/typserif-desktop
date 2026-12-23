@@ -4,6 +4,7 @@
   import RecentRow from "./RecentRow.svelte";
   import { library } from "#lib/ts/library.svelte";
   import { cloudTagLibrary, loadTags, tagPickerStore } from "#lib/ts/tags";
+  import { loadInParallel } from "#lib/ts/load-in-parallel";
   import Icon from "@iconify/svelte";
   import * as api from "#lib/ts/api";
   import { describeItems } from "#lib/ts/bulk";
@@ -215,24 +216,14 @@
   );
 
   $effect(() => {
-    const pendingPaths = [
-      ...app.linkedDocuments.map((linked) => linked.path),
-      ...app.linkedProjects.map((linked) => linked.path),
-    ];
+    const localPaths = visibleEntries.flatMap((entry) => (entry.localPath ? [entry.localPath] : []));
+    const pendingPaths = untrack(() => localPaths.filter((path) => !thumbnails[path]));
     let cancelled = false;
 
-    (async () => {
-      for (const path of pendingPaths) {
-        if (cancelled) return;
-        if (untrack(() => thumbnails[path])) continue;
-        try {
-          const result = await api.thumbnail(path);
-          if (!cancelled) thumbnails[path] = result;
-        } catch {
-          continue;
-        }
-      }
-    })();
+    loadInParallel(pendingPaths, () => !cancelled, async (path) => {
+      const result = await api.thumbnail(path);
+      if (!cancelled) thumbnails[path] = result;
+    });
 
     return () => {
       cancelled = true;

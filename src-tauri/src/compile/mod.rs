@@ -11,4 +11,5 @@ pub mod preview_sync;
 pub mod speaker_notes;
 pub mod tectonic;
 pub mod thumbnails;
+mod small_images;
 pub mod world;

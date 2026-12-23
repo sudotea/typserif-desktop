@@ -9,6 +9,7 @@
   import { pdfThumbnail } from "#lib/ts/pdf";
   import { localActions } from "#lib/ts/local-actions";
   import * as api from "#lib/ts/api";
+  import { loadInParallel } from "#lib/ts/load-in-parallel";
   import type { BrowseEntry } from "#lib/ts/api";
   import TextMatches from "./search/TextMatches.svelte";
   import { driveSearch } from "#lib/ts/drive-search.svelte";
@@ -211,21 +212,13 @@
 
   $effect(() => {
     const shown = searching ? visibleDocuments.slice(0, MAX_SEARCH_THUMBNAILS) : visibleDocuments;
-    const pending = shown.map((entry) => ({ path: entry.path, modified: entry.modified }));
+    const pending = untrack(() => shown.filter((entry) => !thumbs[entry.path]));
     let cancelled = false;
 
-    (async () => {
-      for (const { path, modified } of pending) {
-        if (cancelled) return;
-        if (untrack(() => thumbs[path])) continue;
-        try {
-          const result = api.isPdfPath(path) ? await pdfThumbnail(path, modified) : await api.thumbnail(path);
-          if (!cancelled) thumbs[path] = result;
-        } catch {
-          continue;
-        }
-      }
-    })();
+    loadInParallel(pending, () => !cancelled, async ({ path, modified }) => {
+      const result = api.isPdfPath(path) ? await pdfThumbnail(path, modified) : await api.thumbnail(path);
+      if (!cancelled) thumbs[path] = result;
+    });
 
     return () => {
       cancelled = true;

@@ -25,15 +25,6 @@ pub struct DocumentStats {
     pub characters: usize,
 }
 
-#[derive(Serialize)]
-pub struct CompileResult {
-    pub pages: Vec<String>,
-    pub stats: DocumentStats,
-    pub diagnostics: Vec<Diagnostic>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub notes: Option<Vec<Option<Note>>>,
-}
-
 fn extract_frame_text(frame: &Frame, text: &mut String) {
     for (_, item) in frame.items() {
         match item {
@@ -80,36 +71,13 @@ fn prepared_world(
     (ProjectWorld::new(entrypoint, files, enable_html), !generated)
 }
 
-pub fn compile_to_svg(
-    entrypoint: String,
-    files: HashMap<String, Vec<u8>>,
-) -> Result<CompileResult, Vec<Diagnostic>> {
-    let (world, locatable) = prepared_world(entrypoint, files, false);
-
-    match typst::compile::<PagedDocument>(&world) {
-        Warned {
-            output: Ok(document),
-            warnings,
-        } => {
-            let options = svg_options(&document);
-            let pages = document
-                .pages()
-                .iter()
-                .map(|page| typst_svg::svg(page, &options))
-                .collect();
-
-            Ok(CompileResult {
-                pages,
-                stats: extract_stats(&document),
-                diagnostics: diagnostics::collect(&world, locatable, warnings),
-                notes: speaker_notes::page_notes(&world, &document),
-            })
-        }
-        Warned {
-            output: Err(errors),
-            warnings: _,
-        } => Err(diagnostics::collect(&world, locatable, errors)),
-    }
+pub fn compile_first_page_svg(entrypoint: String, files: HashMap<String, Vec<u8>>) -> Result<String, String> {
+    let (world, _) = prepared_world(entrypoint, files, false);
+    let document = typst::compile::<PagedDocument>(&world)
+        .output
+        .map_err(|_| "Document does not compile".to_string())?;
+    let page = document.pages().first().ok_or("Document has no pages")?;
+    Ok(typst_svg::svg(page, &svg_options(&document)))
 }
 
 fn exported_world(

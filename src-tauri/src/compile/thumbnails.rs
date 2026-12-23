@@ -7,6 +7,7 @@ use tauri::AppHandle;
 
 use crate::drive::assets::is_image;
 use crate::compile::compiler;
+use crate::compile::small_images::smaller_image;
 use crate::db::Store;
 use crate::drive::workspace::{is_markdown_file, read_target_files, resolve_target, workspace_path};
 
@@ -186,26 +187,21 @@ pub fn thumbnail(app: &AppHandle, store: &Store, path: &str) -> Result<Thumbnail
             return Err("Image is too large to preview".to_string());
         }
         let bytes = std::fs::read(&full).map_err(|e| e.to_string())?;
+        let (mime_type, bytes) = match smaller_image(&bytes) {
+            Some(smaller) => (smaller.mime_type, smaller.bytes),
+            None => (mime_for(&name), bytes),
+        };
         Thumbnail {
             kind: "image".to_string(),
-            data: format!("data:{};base64,{}", mime_for(&name), BASE64.encode(&bytes)),
+            data: format!("data:{mime_type};base64,{}", BASE64.encode(&bytes)),
         }
     } else {
         let target = resolve_target(app, store, path)?;
         let files = read_target_files(app, store, &target)?;
 
-        let result = compiler::compile_to_svg(target.entrypoint, files)
-            .map_err(|_| "Document does not compile".to_string())?;
-
-        let svg = result
-            .pages
-            .into_iter()
-            .next()
-            .ok_or("Document has no pages")?;
-
         Thumbnail {
             kind: "svg".to_string(),
-            data: svg,
+            data: compiler::compile_first_page_svg(target.entrypoint, files)?,
         }
     };
 
