@@ -3,6 +3,7 @@
   import Icon from "@iconify/svelte";
   import * as api from "#lib/ts/api";
   import PersonRow from "./PersonRow.svelte";
+  import { requestTransfer } from "#lib/ts/ownership";
   import {
     fetchCollaborators,
     inviteCollaborator,
@@ -13,13 +14,22 @@
     type ShareItem,
   } from "#lib/ts/sharing";
 
-  let { item, canManage, owner }: { item: ShareItem; canManage: boolean; owner: ItemOwner | null } = $props();
+  interface Props {
+    item: ShareItem;
+    canManage: boolean;
+    canTransfer: boolean;
+    owner: ItemOwner | null;
+    ontransfer: () => void;
+  }
+
+  let { item, canManage, canTransfer, owner, ontransfer }: Props = $props();
 
   let people = $state<Collaborator[]>([]);
   let email = $state("");
   let role = $state("editor");
   let busy = $state(false);
   let problem = $state("");
+  let newOwner = $state<Collaborator | null>(null);
 
   async function run(action: () => Promise<unknown>) {
     if (busy) return;
@@ -39,6 +49,14 @@
     await run(async () => {
       await inviteCollaborator(item, email, role);
       email = "";
+    });
+  }
+
+  async function offerOwnership(person: Collaborator) {
+    newOwner = null;
+    await run(async () => {
+      await requestTransfer(item, person.user_id);
+      ontransfer();
     });
   }
 
@@ -91,6 +109,11 @@
           >
             {#each shareRoles as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
           </select>
+          {#if canTransfer}
+            <button class="icon-btn" disabled={busy} title="Make owner" aria-label="Make {person.username} the owner" onclick={() => (newOwner = person)}>
+              <Icon icon="ph:crown" class="text-xs" />
+            </button>
+          {/if}
           <button
             class="icon-btn"
             disabled={busy}
@@ -104,6 +127,13 @@
           <span class="text-xs capitalize text-[var(--color-ink-muted)]">{person.role}</span>
         {/if}
       </PersonRow>
+      {#if newOwner?.id === person.id}
+        <div class="my-1 flex items-center gap-2 rounded-md bg-[var(--color-warning)]/10 px-3 py-2 text-xs">
+          <span class="flex-1">Ask {person.username} to become the owner? You stay on as an editor once they accept.</span>
+          <button class="btn btn-ghost h-6 px-2" onclick={() => (newOwner = null)}>Cancel</button>
+          <button class="btn btn-primary h-6 px-2" onclick={() => offerOwnership(person)}>Ask</button>
+        </div>
+      {/if}
     {/each}
   </section>
 {/if}

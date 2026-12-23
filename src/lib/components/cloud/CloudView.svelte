@@ -2,16 +2,16 @@
   import { untrack } from "svelte";
   import TagPickerModal from "./TagPickerModal.svelte";
   import { cloudTagLibrary, loadTags, tagPickerStore } from "#lib/ts/tags";
-  import { loadInParallel } from "#lib/ts/load-in-parallel";
   import Icon from "@iconify/svelte";
   import * as api from "#lib/ts/api";
+  import { loadInParallel } from "#lib/ts/load-in-parallel";
   import { describeItems } from "#lib/ts/bulk";
   import { canMoveInto, moveEntries } from "#lib/ts/cloud-bulk";
   import { EntrySelection } from "#lib/ts/selection/entry-selection.svelte";
   import { ItemDrag } from "#lib/ts/selection/item-drag.svelte";
   import { cloudImagePreview } from "#lib/ts/cloud-image-previews";
-  import { cloudCardImages, type CardImageLoader } from "#lib/ts/markdown-card-images";
   import { isMarkdownPath } from "#lib/ts/editor/file-kind";
+  import { cloudCardImages, type CardImageLoader } from "#lib/ts/markdown-card-images";
   import { cloudMarkdownPreview } from "#lib/ts/cloud-markdown-previews";
   import type { CloudFile, CloudFolder } from "#lib/ts/api";
   import {
@@ -41,11 +41,11 @@
   } from "#lib/ts/state.svelte";
   import { driveSearch } from "#lib/ts/drive-search.svelte";
   import { cloudCreateItems } from "#lib/ts/page/create-items";
+  import { openCloudDrawing } from "#lib/ts/drawing/open.svelte";
+  import { teamIcon } from "#lib/ts/team-icons";
   import type { CloudItem } from "#lib/ts/cloud-items";
   import { duplicateCloudItem } from "#lib/ts/page/cloud-actions";
   import { dialogs } from "#lib/ts/page/dialogs.svelte";
-  import { openCloudDrawing } from "#lib/ts/drawing/open.svelte";
-  import { teamIcon } from "#lib/ts/team-icons";
   import type { ShareItem } from "#lib/ts/sharing";
   import { cloudSearch } from "#lib/ts/cloud-search.svelte";
   import { cloudStars } from "#lib/ts/cloud-stars.svelte";
@@ -61,10 +61,10 @@
   import ShareModal from "../sharing/ShareModal.svelte";
   import SelectionArea from "../drive/SelectionArea.svelte";
   import CloudSelectionActions from "./CloudSelectionActions.svelte";
-  import IncomingTransfers from "./IncomingTransfers.svelte";
-  import ItemDetailsModal from "./ItemDetailsModal.svelte";
   import CloudListView from "./CloudListView.svelte";
   import CloudPreview from "./CloudPreview.svelte";
+  import IncomingTransfers from "./IncomingTransfers.svelte";
+  import ItemDetailsModal from "./ItemDetailsModal.svelte";
   import CloudRowCard from "./CloudRowCard.svelte";
   import SectionTitle from "../drive/SectionTitle.svelte";
   import CloudTileCard from "./CloudTileCard.svelte";
@@ -113,18 +113,18 @@
   let filters = $state<CloudFilters>(readStoredPreference(FILTERS_KEY, defaultCloudFilters));
   let viewMode = $state<ViewMode>(readStoredPreference(VIEW_MODE_KEY, "grid"));
   let menu = $state<{ entry: CloudEntry; x: number; y: number } | null>(null);
-  let inspecting = $state<CloudItem | null>(null);
   let workspaceMenu = $state<{ x: number; y: number } | null>(null);
   let sharing = $state<ShareItem | null>(null);
+  let inspecting = $state<CloudItem | null>(null);
   let previewing = $state<{ kind: "document" | "project"; id: string; name: string } | null>(null);
   let thumbnails = $state<Record<string, { kind: string; data: string }>>({});
   let filePreviews = $state<Record<string, { kind: string; data: string }>>({});
+  const cardImages = new Map<string, CardImageLoader>();
 
   $effect(() => writeStoredPreference(FILTERS_KEY, filters));
   $effect(() => writeStoredPreference(VIEW_MODE_KEY, viewMode));
 
   $effect(() => {
-  const cardImages = new Map<string, CardImageLoader>();
     if (app.account) untrack(() => {
       refreshCloud();
       loadTags();
@@ -147,16 +147,16 @@
     downloadFile: (fileId, name) => ondownloadfile(fileId, name),
     openFile: (fileId, name) => onopenfile(fileId, name),
     renameFile: (file) => onrenamefile(file),
+    deleteFile: (fileId) => ondeletefile(fileId),
+    share: (item) => (sharing = item),
     renameItem: (item) => (dialogs.current = { kind: "rename-cloud-item", item }),
     duplicateItem: duplicateCloudItem,
     showDetails: (item) => (inspecting = item),
-    deleteFile: (fileId) => ondeletefile(fileId),
-    share: (item) => (sharing = item),
     preview: (kind, id, name) => (previewing = { kind, id, name }),
     isStarred: (kind, id) => cloudStars.has(kind, id),
-    canDuplicate: canChangeActiveSpace,
     toggleStar: (kind, id) => cloudStars.toggle(kind, id),
     canChangeSpace: () => showActions,
+    canDuplicate: canChangeActiveSpace,
     editTags: (kind, id, name) => tagPickerStore.set({ kind: kind === "drawing" ? "document" : kind, id, name }),
   };
 
@@ -244,8 +244,8 @@
     if (!file) return;
     const isMarkdown = isMarkdownPath(file.name);
     if (!isMarkdown && !file.mime_type.startsWith("image/")) return;
-    if (isMarkdown) cardImages.set(file.id, cloudCardImages(file));
     const data = await (isMarkdown ? cloudMarkdownPreview(file.id) : cloudImagePreview(file.id)).catch(() => null);
+    if (isMarkdown) cardImages.set(file.id, cloudCardImages(file));
     if (data) filePreviews[file.id] = { kind: isMarkdown ? "markdown" : "image", data };
   }
 
@@ -355,6 +355,10 @@
       onupload={onuploadfile}
     />
 
+    {#key app.account.user_id}
+      <IncomingTransfers />
+    {/key}
+
     {#if app.cloudOffline}
       <div class="mb-4 flex items-center gap-2 rounded-lg border border-[var(--color-warning)]/30 bg-[var(--color-warning)]/10 px-3 py-2 text-xs text-[var(--color-ink)]">
         <Icon icon="ph:wifi-slash" class="text-sm text-[var(--color-warning)]" />
@@ -430,8 +434,8 @@
             {#each tileEntries as entry (entry.key)}
               <CloudTileCard
                 {entry}
-                loadImage={filePreviews[entry.id] && cardImages.get(entry.id)}
                 thumbnail={thumbnailFor(entry)}
+                loadImage={filePreviews[entry.id] && cardImages.get(entry.id)}
                 onvisible={loadFilePreview}
                 onmenu={showMenu}
                 selection={selectionFor(entry)}
@@ -467,10 +471,10 @@
 
 {#if sharing}
   <ShareModal item={sharing} onclose={() => (sharing = null)} />
-{#if inspecting}
-  <ItemDetailsModal item={inspecting} onclose={() => (inspecting = null)} />
 {/if}
 
+{#if inspecting}
+  <ItemDetailsModal item={inspecting} onclose={() => (inspecting = null)} />
 {/if}
 
 {#if previewing}
