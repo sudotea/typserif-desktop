@@ -1,8 +1,8 @@
 <script lang="ts">
   import SidebarItem from "./SidebarItem.svelte";
   import { cloudStars, type CloudStar } from "#lib/ts/cloud-stars.svelte";
-  import * as api from "#lib/ts/api";
-  import { app, downloadDocument, linkedDocument, linkedProject, openTarget } from "#lib/ts/state.svelte";
+  import { loadLinkedItems } from "#lib/ts/page/recent-actions";
+  import { downloadDocument, linkedDocument, linkedProject, openTarget } from "#lib/ts/state.svelte";
 
   interface Props {
     collapsed: boolean;
@@ -11,13 +11,8 @@
 
   let { collapsed, oncloneproject }: Props = $props();
 
-  async function loadLinks() {
-    app.linkedDocuments = await api.cloudLinkedDocuments().catch(() => app.linkedDocuments);
-    app.linkedProjects = await api.cloudLinkedProjects().catch(() => app.linkedProjects);
-  }
-
   async function openStar(star: CloudStar) {
-    await loadLinks();
+    await loadLinkedItems();
     const linked = star.kind === "project" ? linkedProject(star.id) : linkedDocument(star.id);
     if (linked) {
       await openTarget(linked.path);

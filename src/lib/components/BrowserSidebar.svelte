@@ -108,6 +108,9 @@
       <div class="space-y-px">
         {@render groupLabel("Cloud")}
         <SidebarItem label="Home" icon="mdi:cloud" {collapsed} active={inPersonalCloud && app.cloudFolder !== "shared"} onclick={() => openCloudSpace(null)} />
+        {#if library.showRecent}
+          <SidebarItem label="Recents" icon="ph:clock-counter-clockwise" {collapsed} active={app.scope === "recent"} onclick={() => (app.scope = "recent")} />
+        {/if}
         <SidebarItem label="Shared" icon="ph:users-three" {collapsed} active={inPersonalCloud && app.cloudFolder === "shared"} onclick={() => openCloudSpace(null, "shared")} />
         <SidebarItem label="Trash" icon="ph:trash" {collapsed} active={app.scope === "trash"} onclick={() => (app.scope = "trash")} />
       </div>

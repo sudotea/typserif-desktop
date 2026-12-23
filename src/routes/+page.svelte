@@ -18,6 +18,7 @@
   import CloudView from "#lib/components/cloud/CloudView.svelte";
   import DrawingView from "#lib/components/drawing/DrawingView.svelte";
   import { isDrawingPath, openDrawing } from "#lib/ts/drawing/open.svelte";
+  import RecentView from "#lib/components/cloud/RecentView.svelte";
   import TrashView from "#lib/components/cloud/TrashView.svelte";
   import EditorContextMenu from "#lib/components/editor/EditorContextMenu.svelte";
   import EditorTabBar from "#lib/components/editor/EditorTabBar.svelte";
@@ -386,6 +387,10 @@
         {:else if app.scope === "templates"}
           <TemplatesView oncreate={createTemplateEntry} />
         {:else}
+        {:else if app.scope === "recent" && app.account}
+          {#key app.account.user_id}
+            <RecentView oncloneproject={(id, name) => (dialogs.current = { kind: "clone-cloud-project", id, name })} />
+          {/key}
           <CloudView
             ondownloaddocument={(documentId, title) =>
               downloadDocument(documentId, title)}

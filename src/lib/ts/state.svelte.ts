@@ -44,7 +44,7 @@ import type {
   TargetInfo,
 } from "./api";
 
-export type Scope = "local" | "cloud" | "packages" | "templates" | "trash" | "references" | "fonts";
+export type Scope = "local" | "cloud" | "recent" | "packages" | "templates" | "trash" | "references" | "fonts";
 export type View = "files" | "editor" | "drawing" | "pdf" | "file";
 export type LspStatus = "off" | "starting" | "on" | "unavailable";
 export type ThemePreference = "light" | "dark" | "system";

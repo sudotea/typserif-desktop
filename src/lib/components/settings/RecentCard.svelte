@@ -30,13 +30,13 @@
 </script>
 
 <SettingsCard title="Recent items">
-  <SettingsRow label="Show recent items" description="Shows what you opened last in the sidebar and at the top of the cloud view. Saved on this device.">
+  <SettingsRow label="Show recent items" description="Shows the Recent list and the Recents page for cloud items in the sidebar. Saved on this device.">
     <ToggleSwitch label="Show recent items" checked={library.showRecent} onchange={(shown) => library.setShowRecent(shown)} />
   </SettingsRow>
   <SettingsRow
     label="Clear recent items"
     description={app.account
-      ? "Empties the Recent list in the sidebar and Continue where you left off in the cloud view, which is shared with the web."
+      ? "Empties the Recent list in the sidebar and the Recents page for cloud items, which is shared with the web."
       : "Empties the Recent list in the sidebar."}
   >
     <button class="btn btn-secondary" disabled={busy} onclick={clearRecent}>

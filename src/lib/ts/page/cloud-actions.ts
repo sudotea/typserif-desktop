@@ -15,6 +15,7 @@ import type { BrowseEntry, CloudFile, CloudFolder } from "#lib/ts/api";
 import { duplicateItem, renameItem, type CloudItem, type EditableKind, type RenamableItem } from "#lib/ts/cloud-items";
 import { pickFiles } from "#lib/ts/import";
 import { openCloudFilePage } from "#lib/ts/file-page.svelte";
+import { recordOpenedFile } from "#lib/ts/recent";
 import { openCloudPdf } from "#lib/ts/pdf-page.svelte";
 import { publishServerPackage } from "#lib/ts/server-packages";
 
@@ -70,7 +71,6 @@ export const renameCloudFolder = (folder: CloudFolder, name: string) =>
     await refreshCloud();
   });
 
-export const deleteCloudFolder = (folder: CloudFolder) =>
 export const renameCloudItem = (item: RenamableItem, name: string) =>
   guard(async () => {
     await renameItem(item, name);
@@ -85,6 +85,7 @@ export const duplicateCloudItem = (item: CloudItem<EditableKind>) =>
     setStatus(copiedHome ? `Copied '${item.name}' to Home` : `Duplicated '${item.name}'`);
   });
 
+export const deleteCloudFolder = (folder: CloudFolder) =>
   guard(async () => {
     await api.cloudDeleteFolder(folder.id);
     await refreshCloud();
@@ -131,6 +132,7 @@ export const renameCloudFile = (file: CloudFile, name: string) =>
   });
 
 export async function openCloudFile(fileId: string, name: string) {
+  if (!api.isImagePath(name)) recordOpenedFile(fileId);
   if (api.isPdfPath(name)) {
     openCloudPdf(fileId, name);
     return;

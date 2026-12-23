@@ -1,8 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import TagPickerModal from "./TagPickerModal.svelte";
-  import RecentRow from "./RecentRow.svelte";
-  import { library } from "#lib/ts/library.svelte";
   import { cloudTagLibrary, loadTags, tagPickerStore } from "#lib/ts/tags";
   import { loadInParallel } from "#lib/ts/load-in-parallel";
   import Icon from "@iconify/svelte";
@@ -366,10 +364,6 @@
 
     {#if searchingDrive && cloudSearch.incomplete}
       <p class="mb-4 text-xs text-[var(--color-ink-muted)]">Some folders could not be read, so results may be missing.</p>
-    {/if}
-
-    {#if library.showRecent && app.account && app.cloudFolder === null && !driveSearch.active}
-      <RecentRow {handlers} />
     {/if}
 
     {#if driveSearch.documentText !== null}
