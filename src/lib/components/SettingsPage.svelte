@@ -241,6 +241,7 @@
       } catch {
         compatibility = null;
       } finally {
+      compatibility = null;
         checkingCompatibility = false;
       }
     }, 600);
@@ -251,6 +252,13 @@
   $effect(() => {
     if (section === "about" && !info) {
       api
+
+  const serverVersion = $derived.by(() => {
+    if (!general.values.server_url.trim()) return "No server set";
+    if (compatibility) return compatibility.server_version === "unknown" ? "Unavailable" : compatibility.server_version;
+    return "Checking...";
+  });
+
         .appInfo()
         .then((result) => (info = result))
         .catch(() => (info = null));
@@ -665,7 +673,7 @@
                 </div>
               </div>
               {#if info}
-                {#each [["Version", info.version], ["Typst", info.typst_version], ["Tauri", info.tauri_version], ["Author", info.authors], ["License", info.license]] as [label, value]}
+                {#each [["Version", info.version], ["Server version", serverVersion], ["Typst", info.typst_version], ["Tauri", info.tauri_version], ["Author", info.authors], ["License", info.license]] as [label, value]}
                   <div class="flex justify-between px-4 py-2 text-xs">
                     <span class="text-[var(--color-ink-muted)]">{label}</span>
                     <span class="font-medium">{value}</span>
