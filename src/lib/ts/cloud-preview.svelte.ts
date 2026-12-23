@@ -1,4 +1,5 @@
 import type { CompileResult, Diagnostic, DocumentStats } from "./api";
+import { canReadCompressed, MessageReader } from "./preview/message-reader";
 import { wsUrl } from "./yjs-client";
 
 type Pages = Record<string, string>;
@@ -49,7 +50,12 @@ export class CloudPreview {
 
   private connect() {
     const path = `/yjs/preview/${this.kind}/${encodeURIComponent(this.id)}`;
-    const socket = new WebSocket(`${wsUrl(this.serverUrl)}${path}?token=${encodeURIComponent(this.deviceToken)}`);
+    const compression = canReadCompressed ? "&compressed=1" : "";
+    const socket = new WebSocket(`${wsUrl(this.serverUrl)}${path}?token=${encodeURIComponent(this.deviceToken)}${compression}`);
+    const reader = new MessageReader((text) => {
+      if (!this.closed && this.socket === socket) this.receive(text);
+    });
+    socket.binaryType = "arraybuffer";
     let opened = false;
     this.socket = socket;
     socket.onopen = () => {
@@ -59,7 +65,7 @@ export class CloudPreview {
       this.retryDelay = RETRY_MIN_MS;
       if (this.held.size > 0) socket.send(JSON.stringify({ type: "known", hashes: [...this.held.keys()] }));
     };
-    socket.onmessage = (event) => this.receive(String(event.data));
+    socket.onmessage = (event) => void reader.add(event.data);
     socket.onclose = () => {
       this.connected = false;
       if (this.closed) return;
