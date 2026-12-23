@@ -197,16 +197,15 @@
     dialogs.current = { kind: "find-in-files" };
   }
 
-  async function revealMatch(match: api.FileMatch) {
-    pendingSelection = { path: match.file, offset: match.offset };
-    if (match.file !== app.activePath) await openFile(match.file, { keepPreview: typingInPreview });
+  async function revealPlace(path: string, offset: number) {
+    pendingSelection = { path, offset };
+    if (path !== app.activePath) await openFile(path, { keepPreview: typingInPreview });
   }
 
   async function openError(error: Diagnostic) {
     if (typingInPreview) typing.openPopup({ reason: "error", message: error.message });
     if (!error.file || error.offset === null) return;
-    pendingSelection = { path: error.file, offset: error.offset };
-    if (error.file !== app.activePath) await openFile(error.file, { keepPreview: typingInPreview });
+    await revealPlace(error.file, error.offset);
   }
 
   $effect(() => {
@@ -233,7 +232,7 @@
   );
 
   function goToFile() {
-    if (app.view === "editor" && dialogs.current.kind === "none") dialogs.current = { kind: "go-to-file" };
+    if (app.view !== "drawing" && dialogs.current.kind === "none") dialogs.current = { kind: "go-to-file" };
   }
 
   function findInFiles() {
@@ -590,17 +589,18 @@
   </div>
 </div>
 
-{#if dialogs.current.kind === "go-to-file" && app.target}
+{#if dialogs.current.kind === "go-to-file"}
   <FileSwitcher
-    files={app.target.files}
-    openTabs={editorTabs.paths}
-    commands={editorView ? { fileKind, context: { commentMarker: commentMarkerFor(fileKind) } } : null}
+    files={app.view === "editor" ? (app.target?.files ?? []) : []}
+    openTabs={app.view === "editor" ? editorTabs.paths : []}
+    commands={app.view === "editor" && editorView ? { fileKind, context: { commentMarker: commentMarkerFor(fileKind) } } : null}
     view={editorView}
     onopen={openFile}
     onclose={close}
   />
 {:else if dialogs.current.kind === "find-in-files" && app.target}
-  <FindInFiles targetPath={app.target.path} onreveal={revealMatch} onclose={close} />
+  <FindInFiles targetPath={app.target.path} onreveal={(match) => revealPlace(match.file, match.offset)} onclose={close} />
+    onreveal={revealPlace}
 {:else if dialogs.current.kind === "shortcuts"}
   <ShortcutsPanel onclose={close} oncustomize={() => (dialogs.current = { kind: "settings", section: "hotkeys" })} />
 {/if}
