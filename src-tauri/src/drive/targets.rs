@@ -4,7 +4,7 @@ use tauri::{AppHandle, State};
 
 use crate::db::Store;
 use crate::drive::workspace::{FileEntry, is_project_dir, is_text_file, list_files, project_file_path, read_target_files, resolve_target};
-use crate::{compile::compiler, compile::pandoc};
+use crate::{compile::compiler, compile::pandoc, compile::pdf_standards::PdfVariant};
 
 #[derive(Serialize)]
 pub struct FilePayload {
@@ -171,7 +171,10 @@ pub fn export_target(
     let files = read_target_files(&app, &store, &target)?;
 
     let bytes = match format.as_str() {
-        "pdf" => compiler::export_pdf(target.entrypoint, files),
+        "pdf" | "pdf-a" | "pdf-ua" => {
+            let variant = PdfVariant::from_format(&format).unwrap_or(PdfVariant::Plain);
+            compiler::export_pdf(target.entrypoint, files, variant)
+        }
         "png" => compiler::export_png(target.entrypoint, files),
         "svg" => compiler::export_svg(target.entrypoint, files),
         "html" => compiler::export_html(target.entrypoint, files),

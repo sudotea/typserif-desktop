@@ -8,6 +8,8 @@ export interface ExportFormat {
 
 export const exportFormats: ExportFormat[] = [
   { id: "pdf", label: "PDF document", extension: "pdf", icon: "ph:file-pdf", pandoc: false },
+  { id: "pdf-a", label: "PDF/A for archiving", extension: "pdf", icon: "ph:archive", pandoc: false },
+  { id: "pdf-ua", label: "PDF/UA, accessible", extension: "pdf", icon: "ph:person-arms-spread", pandoc: false },
   { id: "png", label: "PNG image", extension: "png", icon: "ph:image", pandoc: false },
   { id: "svg", label: "SVG graphics", extension: "svg", icon: "ph:file-svg", pandoc: false },
   { id: "html", label: "HTML (Typst)", extension: "html", icon: "ph:file-html", pandoc: false },

@@ -6,13 +6,13 @@ use typst::layout::{Abs, Frame, FrameItem};
 use typst::model::Document;
 use typst_html::{HtmlDocument, HtmlOptions};
 use typst_layout::PagedDocument;
-use typst_pdf::{pdf, PdfOptions};
+use typst_pdf::pdf;
 use typst_render::{render, PngFormat, RenderOptions};
 use typst_svg::{SvgFormat, SvgOptions};
 
 use crate::compile::diagnostics::{self, Diagnostic};
 use crate::compile::latex;
-use crate::compile::speaker_notes::{self, Note};
+use crate::compile::pdf_standards::PdfVariant;
 use crate::compile::tectonic;
 use crate::compile::world::ProjectWorld;
 
@@ -92,7 +92,11 @@ fn exported_world(
 pub fn export_pdf(
     entrypoint: String,
     files: HashMap<String, Vec<u8>>,
+    variant: PdfVariant,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
+    if variant != PdfVariant::Plain && latex::is_latex_file(&entrypoint) {
+        return Err(vec![Diagnostic::error("PDF/A and PDF/UA export are not available for LaTeX documents.".to_string())]);
+    }
     if tectonic::handles(&entrypoint) {
         return tectonic::compile_to_pdf(&entrypoint, &files);
     }
@@ -102,7 +106,7 @@ pub fn export_pdf(
         Warned {
             output: Ok(document),
             warnings: _,
-        } => pdf(&document, &PdfOptions::default()).output.map_err(|errors| {
+        } => pdf(&document, &variant.options()).output.map_err(|errors| {
             diagnostics::collect(&world, locatable, errors)
         }),
         Warned {
