@@ -34,6 +34,8 @@ export type Dialog =
   | { kind: "delete-file"; paths: string[] }
   | { kind: "login" }
   | { kind: "settings"; section?: "citations" | "hotkeys" | "system" }
+  | { kind: "new-team" }
+  | { kind: "team-settings"; teamId: string }
   | { kind: "go-to-file" }
   | { kind: "find-in-files" }
   | { kind: "shortcuts" }

@@ -44,6 +44,7 @@
   import EditorSidebar from "#lib/components/page/EditorSidebar.svelte";
   import EntryDialogs from "#lib/components/page/EntryDialogs.svelte";
   import TargetDialogs from "#lib/components/page/TargetDialogs.svelte";
+  import TeamDialogs from "#lib/components/page/TeamDialogs.svelte";
   import FileSwitcher from "#lib/components/palette/FileSwitcher.svelte";
   import FindInFiles from "#lib/components/palette/FindInFiles.svelte";
   import ReviewBar from "#lib/components/review/ReviewBar.svelte";
@@ -626,3 +627,4 @@
 <CloudDialogs />
 <TargetDialogs view={editorView} />
 <AppDialogs />
+<TeamDialogs />

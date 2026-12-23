@@ -4,18 +4,20 @@ use std::io::Read;
 
 const REQUEST_TIMEOUT_SECS: u64 = 30;
 const ALLOWED_PREFIXES: [&str; 5] = ["/documents/", "/comments/", "/suggestions/", "/project-comments/", "/project-suggestions/"];
-const ACCOUNT_PATHS: [&str; 19] = [
+const ACCOUNT_PATHS: [&str; 28] = [
     "/notifications", "/notifications/unread", "/notifications/read", "/snippets", "/grammar", "/mentionable/document/", "/mentionable/file/",
     "/tags", "/tags/", "/recent", "/recent/", "/drawings", "/drawings/", "/references", "/references/", "/citations/lookup",
-    "/fonts/policy", "/fonts/google", "/fonts/libraries/",
+    "/fonts/policy", "/fonts/google", "/fonts/libraries/", "/teams", "/teams/",
+    "/snippets/", "/item-info/", "/transfers", "/transfers/", "/public-links", "/public-links/", "/packages/",
 ];
-const SPACE_PATHS: [&str; 1] = ["/drawings"];
+const SPACE_PATHS: [&str; 2] = ["/drawings", "/public-links"];
 const PROJECT_PREFIX: &str = "/projects/";
 const PROJECT_REVIEW_ENDINGS: [&str; 3] = ["/comments", "/suggestions", "/versions"];
 const PROJECT_VERSIONS_PART: &str = "/versions/";
 const PROJECT_CURRENT_FILES_ENDING: &str = "/current-files";
 const PROJECT_MANIFEST_ENDING: &str = "/manifest";
 const ALLOWED_METHODS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const WEB_PAGE_TYPE: &str = "text/html";
 const MAX_AVATAR_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_FONT_BYTES: u64 = 50 * 1024 * 1024;
 
@@ -50,6 +52,15 @@ fn is_project_review_path(method: &str, path: &str) -> bool {
     is_review || is_manifest || is_version || is_current_files
 }
 
+fn is_item_change(method: &str, path: &str) -> bool {
+    let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    match parts.as_slice() {
+        ["documents" | "projects", id] => method == "PATCH" && !id.is_empty(),
+        ["documents" | "projects", id, "duplicate"] => method == "POST" && !id.is_empty(),
+        _ => false,
+    }
+}
+
 fn is_safe_query(query: &str) -> bool {
     query.chars().all(|character| character.is_ascii_alphanumeric() || "-_=&%.,".contains(character))
 }
@@ -63,7 +74,8 @@ fn check_request(method: &str, full_path: &str) -> Result<(), String> {
         return Err(format!("Unsupported path {full_path}"));
     }
     let account_path = ACCOUNT_PATHS.iter().any(|allowed| if allowed.ends_with('/') { path.starts_with(allowed) } else { path == *allowed });
-    let known_path = account_path || ALLOWED_PREFIXES.iter().any(|prefix| path.starts_with(prefix)) || is_project_review_path(method, path);
+    let known_path = account_path || ALLOWED_PREFIXES.iter().any(|prefix| path.starts_with(prefix)) || is_project_review_path(method, path)
+        || is_item_change(method, path);
     let allowed_path = known_path && !path.contains("..") && !path.contains('?');
     if !allowed_path {
         return Err(format!("Unsupported path {path}"));
@@ -76,7 +88,7 @@ pub fn request(server_url: &str, token: &str, method: &str, path: &str, body: Op
     let mut pending = agent()
         .request(method, &endpoint(server_url, path))
         .set("Authorization", &format!("Bearer {}", token));
-    if SPACE_PATHS.iter().any(|prefix| path.starts_with(prefix)) {
+    if is_item_change(method, path) || SPACE_PATHS.iter().any(|prefix| path.starts_with(prefix)) {
         pending = crate::accounts::spaces::with_space_header(pending);
     }
     let response = match body {
@@ -84,6 +96,9 @@ pub fn request(server_url: &str, token: &str, method: &str, path: &str, body: Op
         None => pending.call(),
     }
     .map_err(describe)?;
+    if response.content_type() == WEB_PAGE_TYPE {
+        return Err(crate::cloud::library::SERVER_TOO_OLD.to_string());
+    }
 
     let text = response.into_string().map_err(|error| error.to_string())?;
     if text.trim().is_empty() {

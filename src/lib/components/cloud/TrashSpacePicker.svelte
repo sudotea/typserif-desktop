@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
-  import { showTrashOf } from "#lib/ts/cloud-spaces";
+  import { showSpace } from "#lib/ts/cloud-spaces";
   import { app } from "#lib/ts/state.svelte";
   import { teamColor, teamIcon } from "#lib/ts/team-icons";
 
@@ -16,7 +16,7 @@
     title={label}
     aria-pressed={active}
     {disabled}
-    onclick={() => showTrashOf(teamId)}
+    onclick={() => showSpace(teamId)}
   >
     <Icon {icon} class="shrink-0 text-sm" style={color ? `color: ${color}` : ""} />
     <span class="max-w-40 truncate">{label}</span>

@@ -7,11 +7,11 @@
   import { cloudStars } from "#lib/ts/cloud-stars.svelte";
   import { library } from "#lib/ts/library.svelte";
   import { app, browseTo } from "#lib/ts/state.svelte";
-  import { teamColor, teamIcon } from "#lib/ts/team-icons";
   import AccountMenu from "./sidebar/AccountMenu.svelte";
   import SidebarCloudStars from "./sidebar/SidebarCloudStars.svelte";
   import SidebarItem from "./sidebar/SidebarItem.svelte";
   import SidebarLibrary from "./sidebar/SidebarLibrary.svelte";
+  import SidebarTeams from "./sidebar/SidebarTeams.svelte";
   import SidebarStorage from "./sidebar/SidebarStorage.svelte";
   import SidebarShortcuts from "./SidebarShortcuts.svelte";
 
@@ -111,22 +111,7 @@
         <SidebarItem label="Shared" icon="ph:users-three" {collapsed} active={inPersonalCloud && app.cloudFolder === "shared"} onclick={() => openCloudSpace(null, "shared")} />
         <SidebarItem label="Trash" icon="ph:trash" {collapsed} active={app.scope === "trash"} onclick={() => (app.scope = "trash")} />
       </div>
-      {#if app.cloudSpaces.length > 0}
-        <div class="space-y-px">
-          {@render groupLabel("Teams")}
-          {#each app.cloudSpaces as space (space.id)}
-            <SidebarItem
-              label={space.name}
-              icon={teamIcon(space)}
-              color={teamColor(space)}
-              {collapsed}
-              title={space.description || space.name}
-              active={app.scope === "cloud" && app.cloudSpace === space.id}
-              onclick={() => openCloudSpace(space.id)}
-            />
-          {/each}
-        </div>
-      {/if}
+      <SidebarTeams {collapsed} />
     {/if}
 
     <div class="space-y-px">

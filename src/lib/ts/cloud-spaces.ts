@@ -1,20 +1,24 @@
+import { activeAccountKey } from "./active-account";
 import * as api from "./api";
 import { app, openCloudFolder } from "./state.svelte";
 
 const SAVED_SPACE_KEY = "typst-desktop-cloud-space";
 
+const savedSpaceKey = () => `${SAVED_SPACE_KEY}:${activeAccountKey()}`;
+
 function savedSpace(): string | null {
   try {
-    return localStorage.getItem(SAVED_SPACE_KEY);
+    return localStorage.getItem(savedSpaceKey());
   } catch {
     return null;
   }
 }
 
 function rememberSpace(teamId: string | null) {
+  if (!app.account) return;
   try {
-    if (teamId) localStorage.setItem(SAVED_SPACE_KEY, teamId);
-    else localStorage.removeItem(SAVED_SPACE_KEY);
+    if (teamId) localStorage.setItem(savedSpaceKey(), teamId);
+    else localStorage.removeItem(savedSpaceKey());
   } catch {}
 }
 
@@ -42,7 +46,7 @@ export async function openCloudSpace(teamId: string | null, folder: null | "shar
   await openCloudFolder(folder);
 }
 
-export async function showTrashOf(teamId: string | null) {
+export async function showSpace(teamId: string | null) {
   await applySpace(teamId);
   await openCloudFolder(null);
 }
