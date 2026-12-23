@@ -16,6 +16,10 @@
   import InsertDocumentModal from "./InsertDocumentModal.svelte";
   import CharacterPickerModal from "./CharacterPickerModal.svelte";
   import TableEditorModal from "./TableEditorModal.svelte";
+  import FigureGridModal from "./FigureGridModal.svelte";
+  import NotationModal from "./NotationModal.svelte";
+  import * as api from "#lib/ts/api";
+  import { gridImageSource } from "#lib/ts/editor/figures/grid-images";
   import { buildTableCode, emptyGrid, findTableAt, type FoundTable, type TableGrid } from "#lib/ts/editor/table-grid";
 
   let { view, targetPath, files, activePath }: {
@@ -45,6 +49,14 @@
   }
 
   let tableSyntax = $derived<"typst" | "latex">(activePath?.toLowerCase().endsWith(".tex") ? "latex" : "typst");
+
+  async function mathTexts() {
+    const extension = tableSyntax === "latex" ? /\.tex$/i : /\.typ$/i;
+    const others = app.target?.standalone ? [] : files.filter((file) => !file.is_dir && extension.test(file.path) && file.path !== activePath);
+    const texts = await Promise.all(others.map((file) => api.readTargetFile(targetPath, file.path).then((found) => found.content)));
+    return [view?.state.doc.toString() ?? "", ...texts];
+  }
+
   let foundTable = $state<FoundTable | null>(null);
   let tableGrid = $state<TableGrid | null>(null);
 
@@ -77,6 +89,10 @@
   <TableEditorModal grid={tableGrid} editing={foundTable !== null} onSave={saveTable} onClose={close} />
 {:else if $insertDialogStore === "data-table" && app.target}
   <DataTableModal store={workspaceDataFiles(app.target)} syntax={tableSyntax} activePath={activePath ?? ""} onInsert={insertAsBlock} onClose={close} />
+{:else if $insertDialogStore === "figure-grid"}
+  <FigureGridModal source={gridImageSource(targetPath, tableSyntax)} syntax={tableSyntax} documentText={view?.state.doc.toString() ?? ""} onInsert={insertAsBlock} onClose={close} />
+{:else if $insertDialogStore === "notation"}
+  <NotationModal loadTexts={mathTexts} syntax={tableSyntax} onInsert={insertAsBlock} onClose={close} />
 {:else if $insertDialogStore === "document"}
   <InsertDocumentModal {targetPath} {files} {activePath} onInsert={insertAsBlock} onClose={close} />
 {:else if $insertDialogStore === "symbol"}

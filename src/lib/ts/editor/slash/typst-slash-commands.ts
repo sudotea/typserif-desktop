@@ -47,6 +47,8 @@ export const typstSlashCommands: SlashCommand[] = [
   { id: "citation", label: "Citation", description: "Cite a bibliography entry", icon: "ph:quotes", group: "Insert", keywords: ["cite", "reference"], run: wrap("@", "", "key") },
   { id: "label", label: "Label", description: "Name something to refer to it", icon: "mdi:tag-outline", group: "Insert", keywords: ["anchor", "ref"], run: wrap("<", ">", "label") },
   { id: "data-table", label: "Table from file", description: "Table that follows a CSV or Excel file", icon: "mdi:table-arrow-down", group: "Insert", keywords: ["csv", "excel", "xlsx", "data", "results"], run: dialog("data-table") },
+  { id: "figure-grid", label: "Figure grid", description: "Images side by side, with the same zoomed area", icon: "mdi:view-grid-outline", group: "Insert", keywords: ["subfigure", "images", "zoom", "inset", "compare"], run: () => insertDialogStore.set("figure-grid") },
+  { id: "notation", label: "Notation table", description: "List the symbols used in your math", icon: "mdi:sigma", group: "Math", keywords: ["nomenclature", "symbols", "variables"], run: () => insertDialogStore.set("notation") },
   { id: "symbol", label: "Symbol", description: "Pick a special character", icon: "mdi:omega", group: "Insert", keywords: ["character", "greek"], run: dialog("symbol") },
   { id: "emoji", label: "Emoji", description: "Pick an emoji", icon: "mdi:emoticon-happy-outline", group: "Insert", keywords: ["smiley"], run: dialog("emoji") },
   { id: "document", label: "Embed document", description: "Include another document", icon: "mdi:file-document-outline", group: "Insert", keywords: ["include"], run: dialog("document") },
