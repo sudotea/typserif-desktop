@@ -1,5 +1,6 @@
 import { writable } from "svelte/store";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { refreshWhileVisible } from "./refresh-while-visible";
 import { reviewRequest } from "./review/client";
 import { app, linkedDocument, linkedProject, openTarget } from "./state.svelte";
 
@@ -40,9 +41,7 @@ export async function markRead(ids?: string[]) {
 }
 
 export function watchNotifications(): () => void {
-  refreshUnread();
-  const timer = setInterval(refreshUnread, POLL_INTERVAL_MS);
-  return () => clearInterval(timer);
+  return refreshWhileVisible(refreshUnread, POLL_INTERVAL_MS);
 }
 
 export async function openNotification(item: NotificationItem) {

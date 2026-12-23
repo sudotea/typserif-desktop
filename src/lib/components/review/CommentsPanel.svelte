@@ -1,5 +1,6 @@
 <script lang="ts">
   import { platformKeys } from "#lib/ts/platform";
+  import { refreshWhileVisible } from "#lib/ts/refresh-while-visible";
   import { onMount, untrack } from "svelte";
   import Icon from "@iconify/svelte";
   import ConfirmModal from "#lib/components/ConfirmModal.svelte";
@@ -127,11 +128,7 @@
     });
   });
 
-  onMount(() => {
-    refresh();
-    const timer = setInterval(refresh, REFRESH_INTERVAL_MS);
-    return () => clearInterval(timer);
-  });
+  onMount(() => refreshWhileVisible(refresh, REFRESH_INTERVAL_MS));
 </script>
 
 <div class="flex h-full w-80 shrink-0 flex-col border-l border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-ink)]">
