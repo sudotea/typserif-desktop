@@ -21,9 +21,6 @@
     importItems: CreateOption[];
     controls?: Snippet;
     onnavigate: (key: string) => void;
-    ondragovercrumb: (event: DragEvent, key: string) => void;
-    ondragleavecrumb: (key: string) => void;
-    ondropcrumb: (event: DragEvent, key: string) => void;
     onupload: () => void;
   }
 
@@ -38,9 +35,6 @@
     importItems,
     controls,
     onnavigate,
-    ondragovercrumb,
-    ondragleavecrumb,
-    ondropcrumb,
     onupload,
   }: Props = $props();
 </script>
@@ -56,9 +50,7 @@
           class="flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:text-[var(--color-ink)]
             {dropTarget === crumb.key ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : ''}"
           onclick={() => onnavigate(crumb.key)}
-          ondragover={(event) => ondragovercrumb(event, crumb.key)}
-          ondragleave={() => ondragleavecrumb(crumb.key)}
-          ondrop={(event) => ondropcrumb(event, crumb.key)}
+          data-drop-target={crumb.key}
         >
           {#if crumb.icon}<Icon icon={crumb.icon} class="shrink-0 text-sm" />{/if}
           <span class="max-w-48 truncate">{crumb.label}</span>

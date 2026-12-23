@@ -1,3 +1,4 @@
+pub mod document_assets;
 pub mod drive;
 pub mod library;
 pub mod linked_sync;

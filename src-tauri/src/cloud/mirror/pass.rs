@@ -1,6 +1,7 @@
 use tauri::AppHandle;
 
 use super::cloud::{Connection, Snapshot};
+use super::extra_folders::ExtraFolder;
 use super::layout::{safe_name, Layout, SHARED_FOLDER, TEAMS_FOLDER};
 use super::records;
 use super::space::{Features, MirrorReport, SpaceSync};
@@ -9,7 +10,7 @@ use crate::join_path;
 use crate::accounts::spaces::in_space;
 use crate::cloud::sync;
 
-const PERSONAL_SPACE: &str = "personal";
+pub const PERSONAL_SPACE: &str = "personal";
 const SHARED_SPACE: &str = "shared";
 const VIEWER_ROLE: &str = "viewer";
 
@@ -41,10 +42,15 @@ fn snapshot(connection: &Connection, plan: &SpacePlan) -> Result<Snapshot, Strin
     if plan.shared { connection.shared_snapshot() } else { connection.owned_snapshot() }
 }
 
-pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: &str) -> MirrorReport {
+pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: &str, extras: &[ExtraFolder]) -> MirrorReport {
     let mut report = MirrorReport::default();
     let root = root.trim_matches('/').to_string();
-    let features = sync::check_compatibility(server_url).features;
+    let server = sync::check_compatibility(server_url);
+    if server.server_version == sync::UNKNOWN_VERSION {
+        report.problems.push(server.message.unwrap_or_else(|| "The server could not be reached".to_string()));
+        return report;
+    }
+    let features = server.features;
     let features = Features {
         renames: features.iter().any(|feature| feature == "renames"),
         drawings: features.iter().any(|feature| feature == "drawing-scenes"),
@@ -52,13 +58,19 @@ pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: 
     let connection = Connection { server_url, token };
     let root_layout = Layout { app, store, base: root.clone() };
     if !root_layout.exists(&root) {
-        if let Err(error) = records::forget_all(store) {
+        if let Err(error) = records::forget_inside(store, &root) {
             report.problems.push(format!("{root}: {error}"));
             return report;
         }
     }
 
+    let unavailable: Vec<&str> = extras.iter().filter(|extra| !extra.available).map(|extra| extra.location.as_str()).collect();
     for plan in plans(&connection, &root, &mut report) {
+        let is_personal = plan.key == PERSONAL_SPACE;
+        if is_personal && !unavailable.is_empty() {
+            report.problems.push(format!("Your drive was not synced because these folders are not available: {}. Connect the disk or remove them from the sync folders", unavailable.join(", ")));
+            continue;
+        }
         let layout = Layout { app, store, base: plan.base.clone() };
         if let Err(error) = layout.full(&plan.base).and_then(|full| std::fs::create_dir_all(full).map_err(|e| e.to_string())) {
             report.problems.push(format!("{}: {error}", plan.base));
@@ -70,11 +82,13 @@ pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: 
                 cloud: &connection,
                 key: plan.key.clone(),
                 root: root.clone(),
+                extras: if is_personal { extras.to_vec() } else { Vec::new() },
                 writable: plan.writable,
                 shared: plan.shared,
                 features,
                 snapshot,
                 records: Vec::new(),
+                missing_kinds: Vec::new(),
                 report: MirrorReport::default(),
             }
             .run(),

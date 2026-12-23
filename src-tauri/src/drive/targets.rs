@@ -207,6 +207,15 @@ pub fn render_target_png(
     })
 }
 
+#[tauri::command(async)]
+pub fn save_pdf(destination: String, data: String) -> Result<(), String> {
+    let bytes = BASE64.decode(data.as_bytes()).map_err(|error| error.to_string())?;
+    if !crate::drive::viewer::holds_pdf(&destination, &bytes) {
+        return Err("Only PDF and Typserif files can be saved here".to_string());
+    }
+    std::fs::write(&destination, bytes).map_err(|error| error.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::merge_texts;

@@ -3,9 +3,14 @@
   import type { FileEntry } from "#lib/ts/api";
   import { insertText } from "#lib/ts/editor-actions";
   import { insertBlock } from "#lib/ts/editor/insert";
+  import { isMarkdownPath } from "#lib/ts/editor/file-kind";
+  import { markdownImageSource, typstImageSource } from "#lib/ts/editor/image-sources";
+  import { app } from "#lib/ts/state.svelte";
   import { insertDialogStore } from "#lib/ts/editor/insert-dialog";
   import { symbolCategories, type PickerCharacter } from "#lib/ts/editor/symbols";
   import { emojiCategories } from "#lib/ts/editor/emoji";
+  import DataTableModal from "#lib/components/data-table/DataTableModal.svelte";
+  import { workspaceDataFiles } from "#lib/ts/data-table/workspace-store";
   import InsertImageModal from "./InsertImageModal.svelte";
   import InsertTableModal from "./InsertTableModal.svelte";
   import InsertDocumentModal from "./InsertDocumentModal.svelte";
@@ -19,6 +24,12 @@
     files: FileEntry[];
     activePath: string | null;
   } = $props();
+
+  let imageSource = $derived(
+    app.target && activePath && isMarkdownPath(activePath)
+      ? markdownImageSource({ path: targetPath, standalone: app.target.standalone }, activePath)
+      : typstImageSource(targetPath),
+  );
 
   function close() {
     insertDialogStore.set(null);
@@ -59,11 +70,13 @@
 </script>
 
 {#if $insertDialogStore === "image"}
-  <InsertImageModal {targetPath} onInsert={insertAsBlock} onClose={close} />
+  <InsertImageModal source={imageSource} onInsert={insertAsBlock} onClose={close} />
 {:else if $insertDialogStore === "table"}
   <InsertTableModal onInsert={insertAsBlock} onClose={close} />
 {:else if $insertDialogStore === "table-editor" && tableGrid}
   <TableEditorModal grid={tableGrid} editing={foundTable !== null} onSave={saveTable} onClose={close} />
+{:else if $insertDialogStore === "data-table" && app.target}
+  <DataTableModal store={workspaceDataFiles(app.target)} syntax={tableSyntax} activePath={activePath ?? ""} onInsert={insertAsBlock} onClose={close} />
 {:else if $insertDialogStore === "document"}
   <InsertDocumentModal {targetPath} {files} {activePath} onInsert={insertAsBlock} onClose={close} />
 {:else if $insertDialogStore === "symbol"}

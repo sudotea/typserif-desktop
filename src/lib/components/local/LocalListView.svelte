@@ -2,7 +2,7 @@
   import Icon from "@iconify/svelte";
   import type { Snippet } from "svelte";
   import type { BrowseEntry } from "#lib/ts/api";
-  import type { ItemSelection } from "#lib/ts/local-selection.svelte";
+  import type { ItemSelection } from "#lib/ts/selection/entry-selection.svelte";
   import { mirrorRole } from "#lib/ts/mirror";
   import SelectCheckbox from "../drive/SelectCheckbox.svelte";
   import DeviceTagChips from "./DeviceTagChips.svelte";
@@ -17,11 +17,6 @@
     actions: Snippet<[BrowseEntry]>;
     onactivate: (entry: BrowseEntry) => void;
     oncontextmenu: (event: MouseEvent, entry: BrowseEntry) => void;
-    ondragstart: (event: DragEvent, path: string) => void;
-    ondragend: () => void;
-    ondragover: (event: DragEvent, path: string) => void;
-    ondragleave: (path: string) => void;
-    ondrop: (event: DragEvent, path: string) => void;
     selectionFor: (entry: BrowseEntry) => ItemSelection;
   }
 
@@ -31,11 +26,6 @@
     actions,
     onactivate,
     oncontextmenu,
-    ondragstart,
-    ondragend,
-    ondragover,
-    ondragleave,
-    ondrop,
     selectionFor,
   }: Props = $props();
 
@@ -59,12 +49,12 @@
   </div>
 
   {#each entries as entry (entry.path)}
-    {@const container = isContainer(entry)}
     {@const selection = selectionFor(entry)}
     <div
       role="row"
       tabindex="0"
-      draggable="true"
+      data-drive-item={entry.path}
+      data-drop-target={isContainer(entry) ? entry.path : undefined}
       class="group grid {columns} cursor-pointer items-center gap-3 border-b border-[var(--color-line)] px-4 py-2 text-sm transition-colors last:border-b-0
         {dropTarget === entry.path || selection.selected ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-surface-muted)]'}"
       onclick={(event) => {
@@ -72,11 +62,6 @@
       }}
       onkeydown={(event) => event.key === "Enter" && onactivate(entry)}
       oncontextmenu={(event) => oncontextmenu(event, entry)}
-      ondragstart={(event) => ondragstart(event, entry.path)}
-      {ondragend}
-      ondragover={(event) => container && ondragover(event, entry.path)}
-      ondragleave={() => container && ondragleave(entry.path)}
-      ondrop={(event) => container && ondrop(event, entry.path)}
     >
       <span role="cell" class="flex min-w-0 items-center gap-3">
         <SelectCheckbox {selection} label={entry.name} />
@@ -88,7 +73,7 @@
           <Icon icon={entryIcon(entry)} class="shrink-0 text-xl {iconClass(entry)}" />
         {/if}
         <span class="truncate font-medium text-[var(--color-ink)]" title={entry.path}>{entry.name}</span>
-        <DeviceTagChips path={entry.path} compact />
+        <DeviceTagChips path={entry.path} limit={3} />
         <LocalSyncBadge {entry} />
         <LocalStarButton {entry} />
       </span>

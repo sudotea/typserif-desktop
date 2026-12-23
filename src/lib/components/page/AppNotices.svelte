@@ -10,7 +10,7 @@
     class="flex shrink-0 items-center gap-3 border-b border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-2"
   >
     <Icon
-      icon={progress.done ? "ph:check-circle" : "ph:cloud-arrow-down"}
+      icon={progress.done ? "ph:check-circle" : "mdi:cloud-download"}
       class="shrink-0 text-base {progress.done
         ? 'text-[var(--color-success)]'
         : 'text-[var(--color-accent)]'}"

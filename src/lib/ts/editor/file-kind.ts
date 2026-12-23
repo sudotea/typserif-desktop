@@ -24,8 +24,16 @@ export function editorFileKind(filePath: string): EditorFileKind {
   if (lower.endsWith(".bib")) return "bibtex";
   if (lower.endsWith(".yml") || lower.endsWith(".yaml")) return "yaml";
   if (lower.endsWith(".toml")) return "toml";
-  if (lower.endsWith(".md")) return "markdown";
+  if (isMarkdownPath(lower)) return "markdown";
   return "plain";
+}
+
+export function isMarkdownPath(filePath: string) {
+  return /\.(md|markdown)$/i.test(filePath);
+}
+
+export function isEditableTextPath(filePath: string) {
+  return isMarkdownPath(filePath) || /\.(toml|bib|csl|ya?ml|json|txt)$/i.test(filePath);
 }
 
 export function fileKindLabel(filePath: string) {

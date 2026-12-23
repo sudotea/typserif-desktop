@@ -7,7 +7,7 @@
   import GoogleFontSearch from "./GoogleFontSearch.svelte";
   import { pickFiles } from "#lib/ts/import";
   import { app, serverHas, setError, setStatus } from "#lib/ts/state.svelte";
-  import { formatSize } from "#lib/ts/local-entries";
+  import { formatSize } from "#lib/ts/file-size";
   import {
     addDeviceFonts,
     deviceFontsFolder,

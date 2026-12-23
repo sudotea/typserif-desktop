@@ -2,9 +2,17 @@
   import { untrack } from "svelte";
   import TagPickerModal from "./TagPickerModal.svelte";
   import RecentRow from "./RecentRow.svelte";
+  import { library } from "#lib/ts/library.svelte";
   import { cloudTagLibrary, loadTags, tagPickerStore } from "#lib/ts/tags";
   import Icon from "@iconify/svelte";
   import * as api from "#lib/ts/api";
+  import { describeItems } from "#lib/ts/bulk";
+  import { canMoveInto, moveEntries } from "#lib/ts/cloud-bulk";
+  import { EntrySelection } from "#lib/ts/selection/entry-selection.svelte";
+  import { ItemDrag } from "#lib/ts/selection/item-drag.svelte";
+  import { cloudImagePreview } from "#lib/ts/cloud-image-previews";
+  import { isMarkdownPath } from "#lib/ts/editor/file-kind";
+  import { cloudMarkdownPreview } from "#lib/ts/cloud-markdown-previews";
   import type { CloudFile, CloudFolder } from "#lib/ts/api";
   import {
     cloudSortOptions,
@@ -42,10 +50,14 @@
   import { readStoredPreference, writeStoredPreference } from "#lib/ts/view-filters";
   import ActionMenu from "../drive/ActionMenu.svelte";
   import DriveHeader from "../drive/DriveHeader.svelte";
+  import WorkspaceMenu from "../drive/WorkspaceMenu.svelte";
+  import { workspaceMenuGroups } from "#lib/ts/page/workspace-menu";
   import EmptyState from "../drive/EmptyState.svelte";
   import FilterBar from "../drive/FilterBar.svelte";
   import CloudTextMatches from "../search/CloudTextMatches.svelte";
   import ShareModal from "../sharing/ShareModal.svelte";
+  import SelectionArea from "../drive/SelectionArea.svelte";
+  import CloudSelectionActions from "./CloudSelectionActions.svelte";
   import CloudListView from "./CloudListView.svelte";
   import CloudPreview from "./CloudPreview.svelte";
   import CloudRowCard from "./CloudRowCard.svelte";
@@ -96,11 +108,11 @@
   let filters = $state<CloudFilters>(readStoredPreference(FILTERS_KEY, defaultCloudFilters));
   let viewMode = $state<ViewMode>(readStoredPreference(VIEW_MODE_KEY, "grid"));
   let menu = $state<{ entry: CloudEntry; x: number; y: number } | null>(null);
+  let workspaceMenu = $state<{ x: number; y: number } | null>(null);
   let sharing = $state<ShareItem | null>(null);
   let previewing = $state<{ kind: "document" | "project"; id: string; name: string } | null>(null);
-  let dragging = $state<CloudEntry | null>(null);
-  let dropTarget = $state<string | null>(null);
   let thumbnails = $state<Record<string, { kind: string; data: string }>>({});
+  let filePreviews = $state<Record<string, { kind: string; data: string }>>({});
 
   $effect(() => writeStoredPreference(FILTERS_KEY, filters));
   $effect(() => writeStoredPreference(VIEW_MODE_KEY, viewMode));
@@ -225,7 +237,18 @@
     };
   });
 
+  async function loadFilePreview(entry: CloudEntry) {
+    if (entry.kind !== "file" || filePreviews[entry.id]) return;
+    const file = shown.files.find((file) => file.id === entry.id);
+    if (!file) return;
+    const isMarkdown = isMarkdownPath(file.name);
+    if (!isMarkdown && !file.mime_type.startsWith("image/")) return;
+    const data = await (isMarkdown ? cloudMarkdownPreview(file.id) : cloudImagePreview(file.id)).catch(() => null);
+    if (data) filePreviews[file.id] = { kind: isMarkdown ? "markdown" : "image", data };
+  }
+
   function thumbnailFor(entry: CloudEntry) {
+    if (entry.kind === "file") return filePreviews[entry.id] ?? null;
     const local = entry.localPath ? thumbnails[entry.localPath] : undefined;
     if (local) return local;
     return entry.thumbnailSvg ? { kind: "svg", data: entry.thumbnailSvg } : null;
@@ -251,48 +274,53 @@
     openCloudFolder(folderId || null);
   }
 
-  async function moveEntry(entry: CloudEntry, folderId: string | null) {
-    try {
-      if (entry.kind === "folder") await api.cloudMoveFolder(entry.id, folderId);
-      else if (entry.kind === "project") await api.cloudMoveProject(entry.id, folderId);
-      else if (entry.kind === "document" || entry.kind === "drawing") await api.cloudMoveDocument(entry.id, folderId);
-      else await api.cloudMoveFile(entry.id, folderId);
-      await refreshCloud();
-    } catch (error) {
-      setError(error);
-    }
+  const selection = new EntrySelection();
+  const selectionEnabled = $derived(app.account !== null && showActions && driveSearch.documentText === null);
+  const orderedEntries = $derived([...containerEntries, ...tileEntries]);
+  const orderedKeys = $derived(orderedEntries.map((entry) => entry.key));
+  const selectedEntries = $derived(orderedEntries.filter((entry) => selection.has(entry.key)));
+  const entriesAt = (keys: string[]) => orderedEntries.filter((entry) => keys.includes(entry.key));
+
+  function selectionFor(entry: CloudEntry) {
+    return selectionEnabled ? selection.itemSelection(entry.key, () => orderedKeys) : undefined;
   }
 
-  function startDrag(event: DragEvent, entry: CloudEntry) {
-    dragging = entry;
-    event.dataTransfer?.setData("text/plain", entry.key);
-  }
+  const workspaceGroups = $derived(
+    workspaceMenuGroups({
+      canCreate: showActions,
+      uploadLabel: "Upload files",
+      upload: onuploadfile,
+      createItems,
+      selectAll: selectionEnabled && orderedKeys.length > 0 ? () => selection.selectAll(orderedKeys) : null,
+      refresh: refreshCloud,
+    }),
+  );
 
-  function endDrag() {
-    dragging = null;
-    dropTarget = null;
-  }
-
-  function allowDrop(event: DragEvent, folderId: string) {
-    if (!dragging || inShared) return;
-    if (dragging.kind === "folder" && dragging.id === folderId) return;
+  function openWorkspaceMenu(event: MouseEvent) {
     event.preventDefault();
-    dropTarget = folderId;
+    if (!app.account || (event.target as HTMLElement).closest("input, select, textarea")) return;
+    menu = null;
+    workspaceMenu = { x: event.clientX, y: event.clientY };
   }
 
-  function leaveDrop(folderId: string) {
-    if (dropTarget === folderId) dropTarget = null;
-  }
-
-  function dropOn(event: DragEvent, folderId: string) {
-    event.preventDefault();
-    const entry = dragging;
-    endDrag();
-    if (entry) moveEntry(entry, folderId === "" ? null : folderId);
-  }
+  const itemDrag = new ItemDrag(selection, {
+    canDrop: (keys, folderId) => canMoveInto(entriesAt(keys), folderId || null),
+    drop: async (keys, folderId) => {
+      await moveEntries(entriesAt(keys), folderId || null);
+      selection.clear();
+    },
+  });
 </script>
 
-<div class="scroll-thin h-full overflow-y-auto bg-[var(--color-surface-muted)] px-6 py-6 lg:px-10">
+<SelectionArea
+  {selection}
+  {itemDrag}
+  keys={orderedKeys}
+  place={`${app.cloudSpace ?? ""}:${app.cloudFolder ?? ""}`}
+  enabled={selectionEnabled}
+  describe={(keys) => describeItems(entriesAt(keys))}
+  oncontextmenu={openWorkspaceMenu}
+>
   {#if !app.account}
     <EmptyState
       icon="mdi:cloud-off-outline"
@@ -316,15 +344,12 @@
       {crumbs}
       {showActions}
       loading={app.cloudLoading}
-      {dropTarget}
+      dropTarget={itemDrag.target}
       uploadLabel="Upload"
       {createItems}
       importItems={[]}
       {controls}
       onnavigate={navigate}
-      ondragovercrumb={allowDrop}
-      ondragleavecrumb={leaveDrop}
-      ondropcrumb={dropOn}
       onupload={onuploadfile}
     />
 
@@ -339,7 +364,7 @@
       <p class="mb-4 text-xs text-[var(--color-ink-muted)]">Some folders could not be read, so results may be missing.</p>
     {/if}
 
-    {#if app.account && app.cloudFolder === null && !driveSearch.active}
+    {#if library.showRecent && app.account && app.cloudFolder === null && !driveSearch.active}
       <RecentRow {handlers} />
     {/if}
 
@@ -359,7 +384,7 @@
       <EmptyState
         icon={app.cloudFolder === null ? "mdi:text-box-plus-outline" : "mdi:folder-open-outline"}
         heading={app.cloudFolder === null ? "Start your first document" : "This folder is empty"}
-        message="Create a document, project or folder, or upload images and fonts to use in your Typst files."
+        message="Create a document, project or folder, or upload files of any kind."
       >
         <button
           class="btn btn-primary"
@@ -378,15 +403,10 @@
       <EmptyState icon="mdi:magnify-remove-outline" heading="No matches" message="Nothing here matches your search." />
     {:else if viewMode === "list"}
       <CloudListView
-        entries={[...containerEntries, ...tileEntries]}
-        {dropTarget}
-        canDrop={!inShared}
+        entries={orderedEntries}
+        dropTarget={itemDrag.target}
+        {selectionFor}
         onmenu={showMenu}
-        ondragstart={startDrag}
-        ondragend={endDrag}
-        ondragover={allowDrop}
-        ondragleave={leaveDrop}
-        ondrop={dropOn}
       />
     {:else}
       {#if containerEntries.length > 0}
@@ -396,14 +416,9 @@
             {#each containerEntries as entry (entry.key)}
               <CloudRowCard
                 {entry}
-                dropActive={dropTarget === entry.id && entry.kind === "folder"}
-                canDrop={!inShared}
+                dropActive={itemDrag.target === entry.id && entry.kind === "folder"}
+                selection={selectionFor(entry)}
                 onmenu={showMenu}
-                ondragstart={startDrag}
-                ondragend={endDrag}
-                ondragover={allowDrop}
-                ondragleave={leaveDrop}
-                ondrop={dropOn}
               />
             {/each}
           </div>
@@ -418,9 +433,9 @@
               <CloudTileCard
                 {entry}
                 thumbnail={thumbnailFor(entry)}
+                onvisible={loadFilePreview}
                 onmenu={showMenu}
-                ondragstart={startDrag}
-                ondragend={endDrag}
+                selection={selectionFor(entry)}
               />
             {/each}
           </div>
@@ -428,7 +443,17 @@
       {/if}
     {/if}
   {/if}
-</div>
+</SelectionArea>
+
+{#if selectionEnabled}
+  <CloudSelectionActions {selection} entries={selectedEntries} rootLabel={homeLabel} />
+{/if}
+
+{#if workspaceMenu}
+  {#key workspaceMenu}
+    <WorkspaceMenu groups={workspaceGroups} x={workspaceMenu.x} y={workspaceMenu.y} onclose={() => (workspaceMenu = null)} />
+  {/key}
+{/if}
 
 {#if menu}
   <ActionMenu

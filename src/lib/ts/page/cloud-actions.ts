@@ -13,6 +13,8 @@ import {
 import * as api from "#lib/ts/api";
 import type { BrowseEntry, CloudFile, CloudFolder } from "#lib/ts/api";
 import { pickFiles } from "#lib/ts/import";
+import { openCloudFilePage } from "#lib/ts/file-page.svelte";
+import { openCloudPdf } from "#lib/ts/pdf-page.svelte";
 import { publishServerPackage } from "#lib/ts/server-packages";
 
 export async function publishCloudProject(projectId: string) {
@@ -91,14 +93,17 @@ export const deleteCloudFile = (id: string) =>
     await refreshCloud();
   });
 
+const BECOMES_DOCUMENT = /\.(typ|tex)$/i;
+
 export const uploadCloudFiles = () =>
   guard(async () => {
-    const sources = await pickFiles("assets");
+    const sources = await pickFiles("all");
     if (sources.length === 0) return;
 
     const folderId = currentCloudFolder();
     for (const source of sources) {
-      await api.cloudUploadFile(source, folderId);
+      if (BECOMES_DOCUMENT.test(source)) await api.cloudUploadSource(source, folderId);
+      else await api.cloudUploadFile(source, folderId);
     }
     await refreshCloud();
     setStatus(`Uploaded ${sources.length} file(s) to Typserif`);
@@ -111,13 +116,16 @@ export const renameCloudFile = (file: CloudFile, name: string) =>
   });
 
 export async function openCloudFile(fileId: string, name: string) {
-  const path = await downloadCloudFile(fileId, name);
-  if (!path) return;
-  if (api.isViewablePath(name)) {
-    dialogs.viewer = { paths: [path], index: 0 };
-  } else {
-    setStatus(`'${name}' is in your shared assets. Insert it from the Assets panel in the editor`);
+  if (api.isPdfPath(name)) {
+    openCloudPdf(fileId, name);
+    return;
   }
+  if (!api.isImagePath(name)) {
+    openCloudFilePage(fileId, name);
+    return;
+  }
+  const path = await downloadCloudFile(fileId, name);
+  if (path) dialogs.viewer = { paths: [path], index: 0 };
 }
 
 export const cloneCloudProject = (id: string, name: string) =>

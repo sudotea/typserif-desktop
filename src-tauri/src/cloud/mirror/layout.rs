@@ -3,10 +3,11 @@ use std::path::PathBuf;
 
 use tauri::AppHandle;
 
+use super::disk_moves::move_on_disk;
 use super::records::{Kind, Record};
 use crate::db::Store;
 use crate::join_path;
-use crate::drive::workspace::workspace_path;
+use crate::drive::workspace::{content_hash, workspace_path};
 
 pub const TEAMS_FOLDER: &str = "Teams";
 pub const SHARED_FOLDER: &str = "Shared with me";
@@ -23,6 +24,10 @@ pub fn safe_name(name: &str) -> String {
 
 pub fn parent_of(path: &str) -> String {
     path.rsplit_once('/').map(|(parent, _)| parent.to_string()).unwrap_or_default()
+}
+
+pub fn is_inside(path: &str, folder: &str) -> bool {
+    path.strip_prefix(folder).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 pub fn file_name(path: &str) -> String {
@@ -99,7 +104,7 @@ impl Layout<'_> {
         if let Some(parent) = destination.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        std::fs::rename(self.full(from)?, destination).map_err(|e| e.to_string())?;
+        move_on_disk(&self.full(from)?, &destination)?;
         self.store.rename_project(from, to)?;
         self.store.move_tracked_paths(from, to)?;
         super::records::shift_synced_paths(self.store, from, to)
@@ -121,6 +126,10 @@ impl Layout<'_> {
             .ok()
             .and_then(|full| std::fs::read_dir(full).ok())
             .is_some_and(|mut entries| entries.all(|entry| entry.is_ok_and(|entry| entry.file_name().to_string_lossy().starts_with('.'))))
+    }
+
+    pub fn content_hash(&self, path: &str) -> Option<String> {
+        std::fs::read(self.full(path).ok()?).ok().map(|bytes| content_hash(&bytes))
     }
 
     pub fn modified(&self, path: &str) -> Option<i64> {

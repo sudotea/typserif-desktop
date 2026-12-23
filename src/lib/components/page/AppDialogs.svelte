@@ -1,7 +1,8 @@
 <script lang="ts">
   import ConflictModal from "#lib/components/ConflictModal.svelte";
+  import MissingFilesModal from "#lib/components/local/MissingFilesModal.svelte";
   import LoginModal from "#lib/components/LoginModal.svelte";
-  import SettingsModal from "#lib/components/SettingsModal.svelte";
+  import SettingsPage from "#lib/components/SettingsPage.svelte";
   import { close, dialogs } from "#lib/ts/page/dialogs.svelte";
   import {
     app,
@@ -27,13 +28,15 @@
     onclose={close}
   />
 {:else if dialog.kind === "settings"}
-  <SettingsModal initialSection={dialog.section} onclose={close} onsignin={() => (dialogs.current = { kind: "login" })} />
+  <SettingsPage initialSection={dialog.section} onclose={close} onsignin={() => (dialogs.current = { kind: "login" })} />
 {:else if dialog.kind === "conflicts"}
   <ConflictModal
     conflicts={app.conflicts}
     onresolve={app.documentLink ? resolveDocumentConflicts : resolveConflicts}
     onclose={close}
   />
+{:else if dialog.kind === "missing-files"}
+  <MissingFilesModal onclose={close} />
 {/if}
 
 {#if app.collabConflict}

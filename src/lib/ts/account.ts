@@ -1,6 +1,8 @@
 import * as api from "#lib/ts/api";
 import { clearCloudSpaces } from "#lib/ts/cloud-spaces";
 import { closeDrawing } from "#lib/ts/drawing/open.svelte";
+import { closeFilePage } from "#lib/ts/file-page.svelte";
+import { closePdfPage } from "#lib/ts/pdf-page.svelte";
 import { app, closeTarget, refreshAccount, refreshCloud, refreshEntries, setError, setStatus, updateCustomThemes } from "#lib/ts/state.svelte";
 
 export async function signOut() {
@@ -21,6 +23,8 @@ export async function switchAccount(account: api.SavedAccount) {
   try {
     if (app.view === "editor") await closeTarget();
     if (app.view === "drawing") await closeDrawing();
+    if (app.view === "file") closeFilePage();
+    if (app.view === "pdf" && !(await closePdfPage())) return;
     await api.cloudSwitchAccount(account.key);
     app.settings = await api.getSettings();
     await refreshAccount();
@@ -38,6 +42,20 @@ export async function forgetAccount(account: api.SavedAccount) {
   } catch (error) {
     setError(error);
   }
+}
+
+const savedAvatars = new Map<string, Promise<string | null>>();
+
+export function savedAccountAvatar(accountKey: string): Promise<string | null> {
+  let pending = savedAvatars.get(accountKey);
+  if (!pending) {
+    pending = api.cloudSavedAccountAvatar(accountKey).catch(() => {
+      savedAvatars.delete(accountKey);
+      return null;
+    });
+    savedAvatars.set(accountKey, pending);
+  }
+  return pending;
 }
 
 export function serverName(serverUrl: string) {

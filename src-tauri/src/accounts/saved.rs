@@ -6,7 +6,7 @@ use tauri::{AppHandle, State};
 use crate::db::Store;
 use crate::drive::workspace::{load_settings, save_settings, Settings};
 use crate::cloud::socket::WsState;
-use crate::{packages::server as server_packages, accounts::spaces, cloud::sync};
+use crate::{packages::server as server_packages, accounts::spaces, cloud::requests, cloud::sync};
 
 static ACTIVE_KEY: RwLock<Option<String>> = RwLock::new(None);
 
@@ -100,6 +100,16 @@ pub fn cloud_saved_accounts(app: AppHandle, store: State<'_, Store>) -> Result<V
             active: active.as_deref() == Some(saved.key().as_str()),
         })
         .collect())
+}
+
+#[tauri::command(async)]
+pub fn cloud_saved_account_avatar(app: AppHandle, store: State<'_, Store>, key: String) -> Result<Option<String>, String> {
+    let settings = load_settings(&app, &store)?;
+    let account = settings.saved_accounts.iter().find(|saved| saved.key() == key).ok_or("That account is no longer saved")?;
+    spaces::in_space(None, || {
+        let profile = sync::me(&account.server_url, &account.device_token)?;
+        requests::user_avatar(&account.server_url, &account.device_token, &profile.user_id)
+    })
 }
 
 #[tauri::command(async)]

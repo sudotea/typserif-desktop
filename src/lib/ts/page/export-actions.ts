@@ -1,7 +1,7 @@
 import { Image } from "@tauri-apps/api/image";
 import { writeImage, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { save } from "@tauri-apps/plugin-dialog";
-import { app, saveAndCompile, setError, setStatus } from "#lib/ts/state.svelte";
+import { app, isTextOnlyTarget, saveAndCompile, setError, setStatus } from "#lib/ts/state.svelte";
 import * as api from "#lib/ts/api";
 import { isLatexPath } from "#lib/ts/document-language";
 import { exportFormat } from "#lib/ts/export-formats";
@@ -9,6 +9,10 @@ import { exportFormat } from "#lib/ts/export-formats";
 export async function exportAs(formatId: string) {
   const format = exportFormat(formatId);
   if (!app.target || !format) return;
+  if (isTextOnlyTarget()) {
+    setStatus("Only Typst and LaTeX files can be exported");
+    return;
+  }
 
   const sourceFile = format.id === "typ" ? app.activePath : null;
   const baseName = (sourceFile ?? app.target.path).split("/").pop() ?? "document";

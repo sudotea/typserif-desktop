@@ -1,4 +1,4 @@
-use rusqlite::params;
+use rusqlite::{params, Row};
 
 use crate::db::Store;
 
@@ -20,7 +20,7 @@ impl Kind {
         }
     }
 
-    fn parse(value: &str) -> Option<Self> {
+    pub fn parse(value: &str) -> Option<Self> {
         match value {
             "folder" => Some(Kind::Folder),
             "document" => Some(Kind::Document),
@@ -31,7 +31,7 @@ impl Kind {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Record {
     pub kind: Kind,
     pub cloud_id: String,
@@ -41,6 +41,8 @@ pub struct Record {
     pub folder_id: Option<String>,
     pub cloud_updated_at: Option<String>,
     pub local_modified: Option<i64>,
+    pub content_hash: Option<String>,
+    pub delete_requested: bool,
 }
 
 impl Record {
@@ -54,6 +56,8 @@ impl Record {
             folder_id: folder_id.map(str::to_string),
             cloud_updated_at: None,
             local_modified: None,
+            content_hash: None,
+            delete_requested: false,
         }
     }
 }
@@ -62,37 +66,69 @@ fn account() -> String {
     crate::accounts::saved::active_key().unwrap_or_default()
 }
 
+fn read_record(row: &Row) -> rusqlite::Result<Option<Record>> {
+    let Some(kind) = Kind::parse(&row.get::<_, String>(0)?) else { return Ok(None) };
+    Ok(Some(Record {
+        kind,
+        cloud_id: row.get(1)?,
+        path: row.get(2)?,
+        synced_path: row.get(3)?,
+        name: row.get(4)?,
+        folder_id: row.get(5)?,
+        cloud_updated_at: row.get(6)?,
+        local_modified: row.get(7)?,
+        content_hash: row.get(8)?,
+        delete_requested: row.get(9)?,
+    }))
+}
+
 pub fn load(store: &Store, space: &str) -> Result<Vec<Record>, String> {
-    let rows: Vec<(String, String, String, String, String, Option<String>, Option<String>, Option<i64>)> = store.with(|connection| {
+    let rows = store.with(|connection| {
         let mut statement = connection.prepare(
-            "SELECT kind, cloud_id, path, synced_path, name, folder_id, cloud_updated_at, local_modified
+            "SELECT kind, cloud_id, path, synced_path, name, folder_id, cloud_updated_at, local_modified, content_hash, delete_requested
              FROM mirror_items WHERE account_key = ?1 AND space = ?2",
         )?;
-        let rows = statement.query_map(params![account(), space], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?, row.get(7)?))
-        })?;
+        let rows = statement.query_map(params![account(), space], read_record)?;
         rows.collect::<rusqlite::Result<Vec<_>>>()
     })?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|(kind, cloud_id, path, synced_path, name, folder_id, cloud_updated_at, local_modified)| {
-            Some(Record { kind: Kind::parse(&kind)?, cloud_id, path, synced_path, name, folder_id, cloud_updated_at, local_modified })
-        })
-        .collect())
+    Ok(rows.into_iter().flatten().collect())
+}
+
+pub fn request_delete(store: &Store, path: &str, requested: bool) -> Result<(), String> {
+    store.with(|connection| {
+        connection.execute(
+            "UPDATE mirror_items SET delete_requested = ?2
+             WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
+            params![path, requested],
+        )?;
+        Ok(())
+    })
+}
+
+pub fn forget_inside(store: &Store, path: &str) -> Result<(), String> {
+    store.with(|connection| {
+        connection.execute(
+            "DELETE FROM mirror_items
+             WHERE account_key = ?1 AND (path = ?2 OR substr(path, 1, length(?2) + 1) = ?2 || '/')",
+            params![account(), path],
+        )?;
+        Ok(())
+    })
 }
 
 pub fn save(store: &Store, space: &str, record: &Record) -> Result<(), String> {
     store.with(|connection| {
         connection.execute(
-            "INSERT INTO mirror_items (account_key, space, kind, cloud_id, path, synced_path, name, folder_id, cloud_updated_at, local_modified)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+            "INSERT INTO mirror_items (account_key, space, kind, cloud_id, path, synced_path, name, folder_id, cloud_updated_at, local_modified, content_hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT(account_key, space, kind, cloud_id) DO UPDATE SET
                path = excluded.path,
                synced_path = excluded.synced_path,
                name = excluded.name,
                folder_id = excluded.folder_id,
                cloud_updated_at = excluded.cloud_updated_at,
-               local_modified = excluded.local_modified",
+               local_modified = excluded.local_modified,
+               content_hash = excluded.content_hash",
             params![
                 account(),
                 space,
@@ -103,7 +139,8 @@ pub fn save(store: &Store, space: &str, record: &Record) -> Result<(), String> {
                 record.name,
                 record.folder_id,
                 record.cloud_updated_at,
-                record.local_modified
+                record.local_modified,
+                record.content_hash
             ],
         )?;
         Ok(())
@@ -116,13 +153,6 @@ pub fn forget(store: &Store, space: &str, record: &Record) -> Result<(), String>
             "DELETE FROM mirror_items WHERE account_key = ?1 AND space = ?2 AND kind = ?3 AND cloud_id = ?4",
             params![account(), space, record.kind.as_str(), record.cloud_id],
         )?;
-        Ok(())
-    })
-}
-
-pub fn forget_all(store: &Store) -> Result<(), String> {
-    store.with(|connection| {
-        connection.execute("DELETE FROM mirror_items WHERE account_key = ?1", params![account()])?;
         Ok(())
     })
 }

@@ -47,7 +47,7 @@
     <Icon icon="mdi:draw" class="text-lg text-orange-500" />
     <span class="min-w-0 truncate text-sm font-semibold">{controller.title}</span>
     {#if controller.isCloud}
-      <span class="chip bg-[var(--color-accent-soft)] text-[var(--color-accent)]"><Icon icon="ph:cloud" class="text-xs" />Cloud</span>
+      <span class="chip bg-[var(--color-accent-soft)] text-[var(--color-accent)]"><Icon icon="mdi:cloud" class="text-xs" />Cloud</span>
     {/if}
     {#if !controller.canEdit}
       <span class="chip bg-[var(--color-surface-sunken)] text-[var(--color-ink-muted)]">View only</span>

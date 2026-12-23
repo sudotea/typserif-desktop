@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
-  import type { ItemSelection } from "#lib/ts/local-selection.svelte";
+  import type { ItemSelection } from "#lib/ts/selection/entry-selection.svelte";
 
   let { selection, label, class: className = "" }: { selection: ItemSelection; label: string; class?: string } = $props();
 </script>

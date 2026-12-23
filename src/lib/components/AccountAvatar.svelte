@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProfilePicture from "./ProfilePicture.svelte";
   import { avatarFor } from "#lib/ts/review/client";
   import { app } from "#lib/ts/state.svelte";
 
@@ -7,7 +8,6 @@
   let avatarSource = $state<string | null>(null);
 
   const userId = $derived(app.account?.user_id ?? null);
-  const initial = $derived(app.account?.username?.charAt(0).toUpperCase() ?? "?");
 
   $effect(() => {
     const currentUserId = userId;
@@ -19,12 +19,4 @@
   });
 </script>
 
-<span
-  class="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--color-accent-soft)] font-bold text-[var(--color-accent)] {sizeClass}"
->
-  {#if avatarSource}
-    <img src={avatarSource} alt={app.account?.username ?? "Account"} class="h-full w-full object-cover" />
-  {:else}
-    {initial}
-  {/if}
-</span>
+<ProfilePicture source={avatarSource} name={app.account?.username ?? ""} {sizeClass} />

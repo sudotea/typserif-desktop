@@ -15,6 +15,7 @@
   import {
     createDocument,
     createFolder,
+    createMarkdownFile,
     createProject,
     deleteEntry,
     gitChanged,
@@ -81,6 +82,16 @@
   >
     <LanguagePicker bind:language={dialogs.createLanguage} />
   </PromptModal>
+{:else if dialog.kind === "new-markdown"}
+  <PromptModal
+    title="New Markdown file"
+    label="File name"
+    icon="mdi:language-markdown"
+    placeholder="notes"
+    suffix=".md"
+    onsubmit={createMarkdownFile}
+    onclose={close}
+  />
 {:else if dialog.kind === "rename-entry"}
   {@const target = dialog}
   <PromptModal
@@ -113,7 +124,7 @@
   <PromptModal
     title="Save to cloud"
     label="Document title"
-    icon="ph:cloud-arrow-up"
+    icon="mdi:cloud-upload"
     value={target.entry.name.replace(/\.(typ|tex)$/i, "")}
     confirmLabel="Save"
     onsubmit={(title) => saveDocumentToCloud(target.entry, title)}

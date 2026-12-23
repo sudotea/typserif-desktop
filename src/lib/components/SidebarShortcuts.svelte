@@ -2,6 +2,7 @@
   import Icon from "@iconify/svelte";
   import { open } from "@tauri-apps/plugin-dialog";
   import * as api from "#lib/ts/api";
+  import { mirrorLabels, mirrorRole } from "#lib/ts/mirror";
   import { app, browseTo, refreshShortcuts, setError, setStatus } from "#lib/ts/state.svelte";
 
   interface Props {
@@ -49,6 +50,7 @@
 
 {#each app.shortcuts as shortcut (shortcut.id)}
   {@const active = isActive(shortcut)}
+  {@const syncRole = mirrorRole(shortcut.browse_path)}
   <div
     class="group flex h-7.5 w-full items-center rounded-md text-[13px] transition-colors
       {active
@@ -66,6 +68,11 @@
         class="w-5 shrink-0 text-base {active ? 'text-[var(--color-accent)]' : ''}"
       />
       {#if !collapsed}<span class="truncate {shortcut.available ? '' : 'opacity-60'}">{shortcut.name}</span>{/if}
+      {#if !collapsed && syncRole}
+        <span class="shrink-0" title={mirrorLabels[syncRole]}>
+          <Icon icon="ph:arrows-clockwise" class="text-xs text-[var(--color-accent)]" />
+        </span>
+      {/if}
     </button>
     {#if !collapsed}
       <button

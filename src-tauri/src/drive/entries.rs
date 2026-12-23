@@ -44,7 +44,11 @@ pub fn create_document_entry(
     if name.is_empty() {
         return Err("Document name cannot be empty".to_string());
     }
-    let extension = if is_latex_language(&language) { ".tex" } else { ".typ" };
+    let extension = match language.as_deref() {
+        Some("latex") => ".tex",
+        Some("markdown") => ".md",
+        _ => ".typ",
+    };
     if !name.to_lowercase().ends_with(extension) {
         name.push_str(extension);
     }
@@ -61,6 +65,8 @@ pub fn create_document_entry(
     let title = &name[..name.len() - extension.len()];
     let starter = if is_latex_language(&language) {
         latex::LATEX_STARTER.replace("New Document", title)
+    } else if extension == ".md" {
+        format!("# {}\n\n", title)
     } else {
         format!("= {}\n\nStart writing here.\n", title)
     };
@@ -143,7 +149,7 @@ pub fn set_folder_color(store: State<'_, Store>, path: String, color: Option<Str
     store.set_folder_color(&path, color.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_entry(app: AppHandle, store: State<'_, Store>, path: String) -> Result<(), String> {
     shortcuts::ensure_not_root(&path)?;
     let full = workspace_path(&app, &store, &path)?;
@@ -154,6 +160,7 @@ pub fn delete_entry(app: AppHandle, store: State<'_, Store>, path: String) -> Re
     } else {
         std::fs::remove_file(&full).map_err(|e| e.to_string())?;
     }
+    crate::cloud::mirror::records::request_delete(&store, &path, true)?;
     crate::drive::tags::forget_paths(&store, &path)?;
     store.forget_previews(&path)
 }
@@ -252,7 +259,7 @@ pub fn absolute_path(
         .to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn upload_entry(
     app: AppHandle,
     store: State<'_, Store>,

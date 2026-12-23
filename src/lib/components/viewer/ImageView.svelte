@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import * as api from "#lib/ts/api";
   import type { ImageData } from "#lib/ts/api";
-  import { formatFileSize } from "#lib/ts/viewer";
+  import { formatSize } from "#lib/ts/file-size";
   import ZoomControls from "./ZoomControls.svelte";
 
   interface Props {
@@ -51,7 +51,7 @@
     {#if image}
       <span class="shrink-0 text-[var(--color-ink-muted)]">
         {#if image.width && image.height}{image.width} × {image.height} ·{/if}
-        {formatFileSize(image.size)}
+        {formatSize(image.size)}
       </span>
     {/if}
     <div class="flex-1"></div>

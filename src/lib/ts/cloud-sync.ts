@@ -49,6 +49,9 @@ export async function initWsSync() {
     handleDeviceEvent(event.payload);
   });
 
+  await listen("cloud://document-assets-updated", () => {
+    if (app.target) compile();
+  });
   await listen<string>("cloud://open-item-changed", (event) => {
     if (event.payload !== app.target?.path) return;
     if (app.collab) takeOutsideEdit().catch(setError);

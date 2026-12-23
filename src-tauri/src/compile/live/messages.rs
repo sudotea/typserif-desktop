@@ -5,7 +5,7 @@ use crate::compile::compiler::DocumentStats;
 use crate::compile::diagnostics::Diagnostic;
 use crate::compile::speaker_notes::Note;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 pub struct LiveRequest {
     pub seq: u64,
     pub entrypoint: Option<String>,

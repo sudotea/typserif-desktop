@@ -1,5 +1,6 @@
 mod account;
 mod account_files;
+mod document_files;
 mod documents;
 mod folders;
 mod http;
@@ -9,6 +10,7 @@ mod projects;
 
 pub use account::*;
 pub use account_files::*;
+pub use document_files::*;
 pub use documents::*;
 pub use folders::*;
 pub use local_files::*;

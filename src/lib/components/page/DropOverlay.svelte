@@ -70,7 +70,7 @@
       </span>
       <p class="text-sm font-medium">{dropLabel}</p>
       <p class="text-xs text-[var(--color-ink-muted)]">
-        Typst files, images, and fonts are copied in.
+        Any kind of file is copied in.
       </p>
     </div>
   </div>

@@ -2,6 +2,7 @@ import { EditorView } from "@codemirror/view";
 import * as api from "#lib/ts/api";
 import { app, refreshTarget, setError } from "#lib/ts/state.svelte";
 import type { EditorFileKind } from "./file-kind";
+import { markdownImage } from "./markdown-image";
 
 const UPLOADING_TEXT = "Adding image...";
 
@@ -27,6 +28,7 @@ async function asBase64(file: File): Promise<string> {
 }
 
 function imageCode(kind: EditorFileKind, name: string) {
+  if (kind === "markdown") return markdownImage(name);
   return kind === "latex" ? `\\includegraphics[width=0.8\\linewidth]{${name}}` : `#image("${name}", width: 100%)`;
 }
 
@@ -57,7 +59,7 @@ function imageFiles(list: FileList | null | undefined): File[] {
 }
 
 export function imagePaste(kind: EditorFileKind) {
-  if (kind !== "typst" && kind !== "latex") return [];
+  if (kind !== "typst" && kind !== "latex" && kind !== "markdown") return [];
   return EditorView.domEventHandlers({
     paste(event, view) {
       const files = imageFiles(event.clipboardData?.files);

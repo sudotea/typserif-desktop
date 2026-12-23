@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
-  import { formatBytes, shortCommit, type ImportPreview } from "#lib/ts/git";
+  import { formatSize } from "#lib/ts/file-size";
+  import { shortCommit, type ImportPreview } from "#lib/ts/git";
 
   let { preview }: { preview: ImportPreview } = $props();
 </script>
@@ -8,7 +9,7 @@
 <div class="flex flex-col gap-3 rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-muted)] p-3 text-xs">
   <p class="flex items-center gap-2 text-sm">
     <Icon icon="ph:git-commit" class="text-base text-[var(--color-ink-muted)]" />
-    {preview.files.length} {preview.files.length === 1 ? "file" : "files"} to import{preview.total_bytes === null ? "" : ` · ${formatBytes(preview.total_bytes)}`}
+    {preview.files.length} {preview.files.length === 1 ? "file" : "files"} to import{preview.total_bytes === null ? "" : ` · ${formatSize(preview.total_bytes)}`}
     <span class="font-mono text-[var(--color-ink-muted)]">at {shortCommit(preview.commit)}</span>
   </p>
 
@@ -25,7 +26,7 @@
       <p class="font-medium text-[var(--color-warning)]">Skipped because they are larger than 50 MB:</p>
       <ul class="list-inside list-disc font-mono text-[var(--color-ink-muted)]">
         {#each preview.too_large as file (file.path)}
-          <li>{file.path}{file.size !== null ? ` (${formatBytes(file.size)})` : ""}</li>
+          <li>{file.path}{file.size !== null ? ` (${formatSize(file.size)})` : ""}</li>
         {/each}
       </ul>
     </div>

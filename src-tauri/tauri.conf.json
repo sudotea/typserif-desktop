@@ -62,6 +62,13 @@
         "description": "Typst document",
         "role": "Editor",
         "mimeType": "text/x-typst"
+      },
+      {
+        "ext": ["tys"],
+        "name": "Typserif annotated PDF",
+        "description": "Typserif annotated PDF",
+        "role": "Editor",
+        "mimeType": "application/x-typserif-pdf"
       }
     ],
     "externalBin": ["binaries/pandoc", "binaries/tinymist"],

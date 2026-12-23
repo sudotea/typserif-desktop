@@ -1,5 +1,8 @@
 import * as api from "./api";
 import type { BrowseEntry } from "./api";
+import { isDataName } from "./data-table/data-file";
+import { isMarkdownPath } from "./editor/file-kind";
+import { formatSize } from "./file-size";
 
 const kindIcons = {
   project: "mdi:folder-star",
@@ -12,6 +15,8 @@ const kindIcons = {
 export function entryIcon(entry: BrowseEntry): string {
   if (entry.kind === "file" && api.isPdfPath(entry.path)) return "mdi:file-pdf-box";
   if (entry.kind === "file" && api.isImagePath(entry.path)) return "mdi:image";
+  if (entry.kind === "file" && isDataName(entry.path)) return "mdi:table";
+  if (entry.kind === "file" && isMarkdownPath(entry.path)) return "mdi:language-markdown";
   return kindIcons[entry.kind];
 }
 
@@ -22,6 +27,7 @@ export function entryTypeLabel(entry: BrowseEntry): string {
   if (entry.kind === "drawing") return "Drawing";
   if (api.isPdfPath(entry.path)) return "PDF";
   if (api.isImagePath(entry.path)) return "Image";
+  if (isMarkdownPath(entry.path)) return "Markdown";
   return "File";
 }
 
@@ -48,12 +54,6 @@ export function syncLabel(entry: BrowseEntry): string {
     return when ? `Synced ${when}` : "Synced";
   }
   return "Linked to the cloud";
-}
-
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export function formatDate(value: string | null): string {

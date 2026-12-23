@@ -15,6 +15,36 @@ pub fn is_latex_file(path: &str) -> bool {
     path.to_lowercase().ends_with(".tex")
 }
 
+const IMAGE_COMMAND: &str = "\\includegraphics";
+const IMAGE_EXTENSIONS: [&str; 4] = ["png", "jpg", "jpeg", "pdf"];
+
+fn image_argument(after_command: &str) -> Option<&str> {
+    let rest = after_command.trim_start_matches('*').trim_start();
+    let rest = match rest.strip_prefix('[') {
+        Some(options) => options.split_once(']')?.1.trim_start(),
+        None => rest,
+    };
+    let name = rest.strip_prefix('{')?.split_once('}')?.0.trim();
+    (!name.is_empty()).then_some(name)
+}
+
+pub fn missing_images(entrypoint: &str, files: &HashMap<String, Vec<u8>>) -> Vec<String> {
+    let source = files.get(entrypoint).map(|bytes| String::from_utf8_lossy(bytes)).unwrap_or_default();
+    let mut missing = Vec::new();
+    for name in source.split(IMAGE_COMMAND).skip(1).filter_map(image_argument) {
+        let has_extension = name.rsplit_once('.').is_some_and(|(_, extension)| IMAGE_EXTENSIONS.contains(&extension.to_lowercase().as_str()));
+        let candidates: Vec<String> = if has_extension {
+            vec![name.to_string()]
+        } else {
+            IMAGE_EXTENSIONS.iter().map(|extension| format!("{name}.{extension}")).collect()
+        };
+        if !candidates.iter().any(|candidate| files.contains_key(candidate)) {
+            missing.extend(candidates);
+        }
+    }
+    missing
+}
+
 pub fn with_generated_entrypoint(entrypoint: String, mut files: HashMap<String, Vec<u8>>) -> (String, HashMap<String, Vec<u8>>) {
     if !is_latex_file(&entrypoint) {
         return (entrypoint, files);
@@ -165,4 +195,16 @@ fn typst_string(text: &str) -> String {
     }
     escaped.push('"');
     escaped
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_images_are_found_in_the_source() {
+        let source = r"\includegraphics[width=5cm]{photo.jpg} \includegraphics{here.png} \includegraphics{logo}";
+        let files = HashMap::from([("main.tex".to_string(), source.as_bytes().to_vec()), ("here.png".to_string(), Vec::new())]);
+        assert_eq!(missing_images("main.tex", &files), ["photo.jpg", "logo.png", "logo.jpg", "logo.jpeg", "logo.pdf"]);
+    }
 }

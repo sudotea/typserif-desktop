@@ -2,6 +2,7 @@
   import Icon from "@iconify/svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
   import AccountAvatar from "#lib/components/AccountAvatar.svelte";
+  import SavedAccountAvatar from "#lib/components/SavedAccountAvatar.svelte";
   import * as api from "#lib/ts/api";
   import { serverName, signOut, switchAccount } from "#lib/ts/account";
   import { app } from "#lib/ts/state.svelte";
@@ -64,7 +65,7 @@
         <div class="menu-separator"></div>
         {#each otherAccounts as account (account.key)}
           <button role="menuitem" class="menu-item" title="Switch to {account.email}" onclick={() => run(() => switchAccount(account))}>
-            <Icon icon="ph:user-switch" class="text-sm" />
+            <SavedAccountAvatar {account} sizeClass="h-6 w-6 text-[11px]" />
             <span class="min-w-0 flex-1 text-left">
               <span class="block truncate">{account.username || account.email}</span>
               <span class="block truncate text-[11px] text-[var(--color-ink-muted)]">{serverName(account.server_url)}</span>
@@ -94,7 +95,7 @@
     {/if}
   {:else}
     <button class="btn btn-secondary h-9 w-full gap-2 {collapsed ? 'px-0' : ''}" title="Connect to a Typserif server" onclick={onsignin}>
-      <Icon icon="ph:cloud" class="text-sm" />
+      <Icon icon="mdi:cloud" class="text-sm" />
       {#if !collapsed}Connect to Typserif{/if}
     </button>
   {/if}

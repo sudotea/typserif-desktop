@@ -1,72 +1,44 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
   import { onMount } from "svelte";
+  import ExtraSyncFolders from "./ExtraSyncFolders.svelte";
   import SettingsCard from "./SettingsCard.svelte";
   import SettingsRow from "./SettingsRow.svelte";
   import ToggleSwitch from "./ToggleSwitch.svelte";
   import FolderPickerModal from "../local/FolderPickerModal.svelte";
   import { app, refreshEntries, setError } from "#lib/ts/state.svelte";
-  import {
-    DEFAULT_MIRROR_FOLDER,
-    describeReport,
-    mirrorStatus,
-    onMirrorFinished,
-    runMirrorNow,
-    setMirrorFolder,
-    type MirrorStatus,
-  } from "#lib/ts/mirror";
+  import { dialogs } from "#lib/ts/page/dialogs.svelte";
+  import { DEFAULT_MIRROR_FOLDER, describeReport, onMirrorFinished, runMirrorNow } from "#lib/ts/mirror";
+  import type { SyncFolderDraft } from "#lib/ts/settings/sync-folder-draft.svelte";
 
-  let status = $state<MirrorStatus | null>(null);
-  let folder = $state(DEFAULT_MIRROR_FOLDER);
-  let busy = $state(false);
+  let { draft, saving }: { draft: SyncFolderDraft; saving: boolean } = $props();
+
+  let syncing = $state(false);
   let picking = $state(false);
 
-  const enabled = $derived(status?.folder !== null && status?.folder !== undefined);
+  const status = $derived(draft.status);
+  const spinning = $derived(syncing || status?.running === true);
 
-  async function load() {
-    status = await mirrorStatus().catch(() => null);
-    app.mirrorFolder = status?.folder ?? null;
-    if (status?.folder) folder = status.folder;
-  }
-
-  async function change(action: () => Promise<unknown>) {
-    busy = true;
+  async function syncNow() {
+    syncing = true;
     try {
-      await action();
+      await runMirrorNow();
+      await draft.refresh();
     } catch (error) {
       setError(error);
     }
-    await load();
-    busy = false;
-  }
-
-  function toggle(on: boolean) {
-    change(async () => {
-      await setMirrorFolder(on ? folder : null);
-      if (on) await runMirrorNow();
-      await refreshEntries();
-    });
-  }
-
-  function saveFolder() {
-    if (!enabled || folder.trim() === status?.folder) return;
-    change(async () => {
-      await setMirrorFolder(folder);
-      await refreshEntries();
-    });
+    syncing = false;
   }
 
   function pickFolder(chosen: string) {
     picking = false;
-    if (!chosen) return;
-    folder = chosen;
-    saveFolder();
+    if (chosen) draft.folder = chosen;
   }
 
   onMount(() => {
-    load();
+    draft.refresh().catch(setError);
     const stop = onMirrorFinished(() => {
-      load();
+      draft.refresh().catch(setError);
       refreshEntries();
     });
     return () => {
@@ -78,19 +50,19 @@
 <SettingsCard title="Sync folder">
   <SettingsRow
     label="Keep a folder in sync with Typserif"
-    description="Your documents, projects and drawings are kept in this workspace folder in the same folders as the web drive. Team spaces go in Teams and items shared with you in Shared with me. Renames, moves and deletions are copied both ways. Things deleted on the web go to the hidden .typserif-trash folder here, and things deleted here go to the trash on the web. Do the same on each device to keep them all in step."
+    description="Your documents, projects and drawings are kept in this workspace folder in the same folders as the web drive. Team spaces go in Teams and items shared with you in Shared with me. Renames, moves and deletions are copied both ways. Things deleted on the web go to the hidden .typserif-trash folder here, and things deleted in this app go to the trash on the web. Files renamed or moved in other apps are recognised, and you are asked about files that go missing. Do the same on each device to keep them all in step."
   >
-    <ToggleSwitch label="Keep a folder in sync with Typserif" checked={enabled} disabled={busy || !app.account} onchange={toggle} />
+    <ToggleSwitch label="Keep a folder in sync with Typserif" checked={draft.enabled} disabled={saving || !status || !app.account} onchange={(on) => (draft.enabled = on)} />
   </SettingsRow>
   <SettingsRow label="Folder" description="Any folder inside the workspace, such as Typserif or Writing/Cloud. It is created when needed." stacked>
     <div class="flex w-full flex-col gap-1">
       <div class="flex w-full gap-2">
-        <input class="field min-w-0 flex-1" bind:value={folder} onblur={saveFolder} placeholder={DEFAULT_MIRROR_FOLDER} />
-        <button class="btn btn-secondary" disabled={busy} onclick={() => (picking = true)}>
+        <input class="field min-w-0 flex-1" disabled={saving} bind:value={draft.folder} placeholder={DEFAULT_MIRROR_FOLDER} />
+        <button class="btn btn-secondary" disabled={saving} onclick={() => (picking = true)}>
           <Icon icon="ph:folder-open" /> Choose
         </button>
-        <button class="btn btn-secondary" disabled={!enabled || busy || status?.running} onclick={() => change(runMirrorNow)}>
-          <Icon icon={busy || status?.running ? "ph:circle-notch" : "ph:arrows-clockwise"} class={busy || status?.running ? "animate-spin" : ""} />
+        <button class="btn btn-secondary" disabled={!status?.folder || saving || spinning || draft.changed} onclick={syncNow}>
+          <Icon icon={spinning ? "ph:circle-notch" : "ph:arrows-clockwise"} class={spinning ? "animate-spin" : ""} />
           Sync now
         </button>
       </div>
@@ -98,12 +70,20 @@
         <p class="mt-1 text-[11px] text-[var(--color-ink-muted)]">
           Last sync {new Date(status.last_run_at ?? "").toLocaleString()}: {describeReport(status.last_report)}.
         </p>
+        {#if status.last_report.missing.length > 0}
+          <button class="btn btn-secondary mt-1 self-start" onclick={() => (dialogs.current = { kind: "missing-files" })}>
+            <Icon icon="ph:question" /> Review missing files
+          </button>
+        {/if}
         {#each status.last_report.problems.slice(0, 5) as problem (problem)}
           <p class="text-[11px] text-[var(--color-danger)]">{problem}</p>
         {/each}
       {/if}
     </div>
   </SettingsRow>
+  {#if draft.enabled}
+    <ExtraSyncFolders {draft} disabled={saving} />
+  {/if}
 </SettingsCard>
 
 {#if picking}

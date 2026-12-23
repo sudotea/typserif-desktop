@@ -7,11 +7,13 @@ export interface LibraryItem {
 }
 
 const RECENT_KEY = "recent-items";
+const SHOW_RECENT_KEY = "show-recent-items";
 const STARRED_KEY = "starred-items";
 const MAX_RECENT = 5;
 
 class Library {
   recent = $state<LibraryItem[]>(readStoredPreference(RECENT_KEY, []));
+  showRecent = $state<boolean>(readStoredPreference(SHOW_RECENT_KEY, true));
   starred = $state<LibraryItem[]>(readStoredPreference(STARRED_KEY, []));
 
   opened(item: LibraryItem) {
@@ -38,6 +40,11 @@ class Library {
     this.recent = this.recent.map(relocate);
     this.starred = this.starred.map(relocate);
     this.save();
+  }
+
+  setShowRecent(shown: boolean) {
+    this.showRecent = shown;
+    writeStoredPreference(SHOW_RECENT_KEY, shown);
   }
 
   clearRecent() {

@@ -25,7 +25,7 @@
   <PromptModal
     title="New {languageLabel(dialogs.createLanguage)} cloud project"
     label="Project name"
-    icon="ph:cloud-plus"
+    icon="mdi:cloud-plus"
     onsubmit={createCloudProject}
     onclose={close}
   >
@@ -35,7 +35,7 @@
   <PromptModal
     title="New {languageLabel(dialogs.createLanguage)} cloud document"
     label="Document title"
-    icon="ph:cloud-plus"
+    icon="mdi:cloud-plus"
     onsubmit={createCloudDocument}
     onclose={close}
   >

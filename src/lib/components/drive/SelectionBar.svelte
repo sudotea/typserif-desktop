@@ -3,6 +3,7 @@
 
   interface Props {
     count: number;
+    canChange?: boolean;
     canStar: boolean;
     starred: boolean;
     busy: boolean;
@@ -12,7 +13,7 @@
     onclear: () => void;
   }
 
-  let { count, canStar, starred, busy, onmove, onstar, ondelete, onclear }: Props = $props();
+  let { count, canChange = true, canStar, starred, busy, onmove, onstar, ondelete, onclear }: Props = $props();
 </script>
 
 <div
@@ -26,16 +27,20 @@
   </button>
   <span class="px-2 text-sm font-medium tabular-nums">{count} selected</span>
   <div class="divider-v"></div>
-  <button class="btn btn-ghost" disabled={busy} onclick={onmove}>
-    <Icon icon="mdi:folder-move-outline" class="text-lg" /> Move
-  </button>
+  {#if canChange}
+    <button class="btn btn-ghost" disabled={busy} onclick={onmove}>
+      <Icon icon="mdi:folder-move-outline" class="text-lg" /> Move
+    </button>
+  {/if}
   {#if canStar}
     <button class="btn btn-ghost" disabled={busy} onclick={onstar}>
       <Icon icon={starred ? "mdi:star-off-outline" : "mdi:star-outline"} class="text-lg" />
       {starred ? "Unstar" : "Star"}
     </button>
   {/if}
-  <button class="btn btn-ghost text-[var(--color-danger)]" disabled={busy} onclick={ondelete}>
-    <Icon icon={busy ? "mdi:loading" : "mdi:trash-can-outline"} class="text-lg {busy ? 'animate-spin' : ''}" /> Delete
-  </button>
+  {#if canChange}
+    <button class="btn btn-ghost text-[var(--color-danger)]" disabled={busy} onclick={ondelete}>
+      <Icon icon={busy ? "mdi:loading" : "mdi:trash-can-outline"} class="text-lg {busy ? 'animate-spin' : ''}" /> Delete
+    </button>
+  {/if}
 </div>

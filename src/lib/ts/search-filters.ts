@@ -55,7 +55,7 @@ function matchesType(item: SearchItem, type: string) {
   if (type === "latex") return item.kind === "document" && extension === "tex";
   if (type === "image") return item.kind === "file" && IMAGE_EXTENSIONS.includes(extension);
   if (type === "font") return item.kind === "file" && FONT_EXTENSIONS.includes(extension);
-  if (type === "pdf") return item.kind === "file" && extension === "pdf";
+  if (type === "pdf") return item.kind === "file" && ["pdf", "tys"].includes(extension);
   return item.kind === type;
 }
 

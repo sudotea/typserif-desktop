@@ -10,6 +10,7 @@ export type Dialog =
   | { kind: "import-git" }
   | { kind: "new-folder" }
   | { kind: "new-document" }
+  | { kind: "new-markdown" }
   | { kind: "new-drawing"; cloud: boolean }
   | { kind: "import-document" }
   | { kind: "rename-entry"; entry: BrowseEntry }
@@ -39,7 +40,8 @@ export type Dialog =
   | { kind: "citations" }
   | { kind: "assets" }
   | { kind: "page-settings" }
-  | { kind: "conflicts" };
+  | { kind: "conflicts" }
+  | { kind: "missing-files" };
 
 class Dialogs {
   current = $state<Dialog>({ kind: "none" });

@@ -98,7 +98,11 @@ pub fn cloud_user_avatar(app: AppHandle, store: State<'_, Store>, user_id: Strin
 }
 
 #[tauri::command(async)]
-pub fn cloud_unlink_document(store: State<'_, Store>, path: String) -> Result<(), String> {
+pub fn cloud_unlink_document(app: AppHandle, store: State<'_, Store>, path: String) -> Result<(), String> {
+    crate::cloud::mirror::records::request_delete(&store, &path, false)?;
+    if let Some(document_id) = store.linked_document_id(&path)? {
+        crate::cloud::document_assets::forget(&app, &document_id);
+    }
     store.forget_document_link(&path)
 }
 

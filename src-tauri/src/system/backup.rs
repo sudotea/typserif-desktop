@@ -85,6 +85,9 @@ fn folder_paths(snapshot: &Snapshot) -> HashMap<String, String> {
 
 fn add_space(archive: &mut Archive, connection: &Connection, base: &str) -> Result<(), String> {
     let snapshot = connection.owned_snapshot()?;
+    if let Some(error) = &snapshot.drawings_error {
+        archive.report.problems.push(format!("Drawings are missing from the backup: {error}"));
+    }
     let paths = folder_paths(&snapshot);
     for item in &snapshot.items {
         let folder = item.folder_id.as_ref().and_then(|id| paths.get(id)).map(|path| format!("{base}/{path}")).unwrap_or_else(|| base.to_string());

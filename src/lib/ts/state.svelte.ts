@@ -1,5 +1,6 @@
 import { rememberWritten, takeOutsideEdit } from "./outside-edits";
 import { accentSoft, readableTextOn } from "./colors";
+import { isEditableTextPath, isMarkdownPath } from "./editor/file-kind";
 import { recordOpenedTarget } from "./recent";
 import {
   CUSTOM_THEME_NAME,
@@ -44,7 +45,7 @@ import type {
 } from "./api";
 
 export type Scope = "local" | "cloud" | "packages" | "templates" | "trash" | "references" | "fonts";
-export type View = "files" | "editor" | "drawing";
+export type View = "files" | "editor" | "drawing" | "pdf" | "file";
 export type LspStatus = "off" | "starting" | "on" | "unavailable";
 export type ThemePreference = "light" | "dark" | "system";
 export type TextScale = "small" | "default" | "large" | "xlarge";
@@ -67,6 +68,7 @@ interface AppState {
   account: Account | null;
   serverFeatures: string[];
   mirrorFolder: string | null;
+  extraSyncFolders: string[];
 
   currentDir: string;
   entries: BrowseEntry[];
@@ -122,6 +124,7 @@ export const app = $state<AppState>({
   account: null,
   serverFeatures: [],
   mirrorFolder: null,
+  extraSyncFolders: [],
 
   currentDir: "",
   entries: [],
@@ -327,6 +330,11 @@ export function shortcutForPath(path: string): api.Shortcut | null {
   return app.shortcuts.find((shortcut) => shortcut.browse_path === root) ?? null;
 }
 
+export function displayPath(path: string) {
+  const shortcut = shortcutForPath(path);
+  return shortcut ? `${shortcut.path}${path.slice(shortcut.browse_path.length)}` : path;
+}
+
 export async function refreshShortcuts() {
   try {
     app.shortcuts = await api.listShortcuts();
@@ -401,7 +409,7 @@ export async function refreshEntries() {
   await browseTo(app.currentDir);
 }
 
-export type ServerFeature = "drawings" | "references" | "fonts" | "renames" | "drawing-scenes";
+export type ServerFeature = "drawings" | "references" | "fonts" | "renames" | "drawing-scenes" | "file-replace";
 
 export function serverHas(feature: ServerFeature) {
   return app.account !== null && app.serverFeatures.includes(feature);
@@ -740,8 +748,16 @@ function closeLivePreview() {
   app.compiling = false;
 }
 
+export function isTextOnlyTarget() {
+  return app.target?.standalone === true && isEditableTextPath(app.target.entrypoint);
+}
+
+export function isPlainTextTarget() {
+  return isTextOnlyTarget() && !isMarkdownPath(app.target?.entrypoint ?? "");
+}
+
 export async function compile() {
-  if (!app.target || !livePreview) return;
+  if (!app.target || !livePreview || isTextOnlyTarget()) return;
 
   const { seq, finished } = livePreview.compile({
     entrypoint: activeEntrypoint(),

@@ -15,6 +15,7 @@ use super::drawing;
 use super::files::ReusedFiles;
 use super::messages::{LiveMessage, LiveRequest};
 use super::saved::{self, SavedPreview};
+use crate::cloud::document_assets::{self, AssetDownloads};
 use crate::compile::compiler::{extract_stats, svg_options, DocumentStats};
 use crate::db::Store;
 use crate::compile::diagnostics::{self, Diagnostic};
@@ -22,6 +23,7 @@ use crate::compile::world::{ProjectWorld, SourceCache};
 use crate::{compile::latex, compile::speaker_notes, compile::tectonic, drive::workspace};
 
 const STACK_BYTES: usize = 64 * 1024 * 1024;
+const OUTDATED_SERVER_HINT: &str = "Update your Typserif server so the app can download this file from it";
 const SAVE_DELAY: Duration = Duration::from_secs(5);
 
 pub struct Compiled {
@@ -51,6 +53,7 @@ impl Session {
             files: ReusedFiles::default(),
             sources: SourceCache::default(),
             held: HashSet::new(),
+            downloads: AssetDownloads::default(),
             started: false,
             unsaved: None,
         };
@@ -81,12 +84,22 @@ struct Worker {
     files: ReusedFiles,
     sources: SourceCache,
     held: HashSet<String>,
+    downloads: AssetDownloads,
     started: bool,
     unsaved: Option<(String, Arc<Compiled>)>,
 }
 
+fn explain_outdated_server(problems: &mut [Diagnostic]) {
+    for problem in problems.iter_mut().filter(|problem| problem.message.starts_with("file not found")) {
+        problem.hints.push(OUTDATED_SERVER_HINT.to_string());
+    }
+}
+
 impl Worker {
     fn run(mut self) {
+        if let Some(document_id) = self.cloud_document_id() {
+            document_assets::refresh_in_background(&self.app, document_id);
+        }
         while let Some(request) = self.newest_request() {
             let seq = request.seq;
             if catch_unwind(AssertUnwindSafe(|| self.compile(request))).is_err() {
@@ -148,28 +161,65 @@ impl Worker {
         let _ = self.channel.send(LiveMessage::Failed { seq, diagnostics });
     }
 
+    fn cloud_document_id(&self) -> Option<String> {
+        self.app.state::<Store>().linked_document_id(&self.path).ok().flatten()
+    }
+
+    fn download_assets(&mut self, names: &[String]) -> bool {
+        if names.is_empty() {
+            return false;
+        }
+        match self.cloud_document_id() {
+            Some(document_id) => self.downloads.download(&self.app, &document_id, names),
+            None => false,
+        }
+    }
+
     fn compile(&mut self, request: LiveRequest) {
+        while self.needs_another_compile(request.clone()) {}
+    }
+
+    fn needs_another_compile(&mut self, request: LiveRequest) -> bool {
         let seq = request.seq;
         let store = self.app.state::<Store>();
         let input = workspace::target_compile_input(&self.app, &store, &self.path, request.entrypoint, request.overrides);
         let (entrypoint, files) = match input {
             Ok(input) => input,
-            Err(message) => return self.fail(seq, vec![Diagnostic::error(message)]),
+            Err(message) => {
+                self.fail(seq, vec![Diagnostic::error(message)]);
+                return false;
+            }
         };
 
         self.show_saved_preview(&entrypoint);
         let opened_file = entrypoint.clone();
         let locatable = !latex::is_latex_file(&entrypoint);
+        if tectonic::handles(&entrypoint) && self.download_assets(&latex::missing_images(&entrypoint, &files)) {
+            return true;
+        }
         let latex_stats = tectonic::source_stats(&entrypoint, &files);
         let (entrypoint, files) = match tectonic::typst_input(entrypoint, files) {
             Ok(input) => input,
-            Err(problems) => return self.fail(seq, problems),
+            Err(problems) => {
+                self.fail(seq, problems);
+                return false;
+            }
         };
         let world = ProjectWorld::with_sources(entrypoint, self.files.refresh(files), false, self.sources.clone());
         let Warned { output, warnings } = typst::compile::<PagedDocument>(&world);
         let document = match output {
             Ok(document) => document,
-            Err(errors) => return self.fail(seq, diagnostics::collect(&world, locatable, errors)),
+            Err(errors) => {
+                if self.download_assets(&world.missing_files()) {
+                    return true;
+                }
+                let mut problems = diagnostics::collect(&world, locatable, errors);
+                if self.downloads.server_is_outdated() {
+                    explain_outdated_server(&mut problems);
+                }
+                self.fail(seq, problems);
+                return false;
+            }
         };
         let warnings = diagnostics::collect(&world, locatable, warnings);
         let compiled = Arc::new(Compiled { seq, world, document });
@@ -180,6 +230,7 @@ impl Worker {
             None => extract_stats(&compiled.document),
         };
         self.deliver(request.visible, locatable, warnings, stats, compiled);
+        false
     }
 
     fn deliver(&mut self, visible_pages: Vec<usize>, locatable: bool, diagnostics: Vec<Diagnostic>, stats: DocumentStats, compiled: Arc<Compiled>) {

@@ -2,6 +2,7 @@
   import Icon from "@iconify/svelte";
   import SettingsCard from "./SettingsCard.svelte";
   import SettingsRow from "./SettingsRow.svelte";
+  import ToggleSwitch from "./ToggleSwitch.svelte";
   import { library } from "#lib/ts/library.svelte";
   import { clearCloudRecent } from "#lib/ts/recent";
   import { app, refreshCloud } from "#lib/ts/state.svelte";
@@ -29,6 +30,9 @@
 </script>
 
 <SettingsCard title="Recent items">
+  <SettingsRow label="Show recent items" description="Shows what you opened last in the sidebar and at the top of the cloud view. Saved on this device.">
+    <ToggleSwitch label="Show recent items" checked={library.showRecent} onchange={(shown) => library.setShowRecent(shown)} />
+  </SettingsRow>
   <SettingsRow
     label="Clear recent items"
     description={app.account

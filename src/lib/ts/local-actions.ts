@@ -1,5 +1,6 @@
 import * as api from "./api";
 import type { BrowseEntry } from "./api";
+import { isEditableTextPath } from "./editor/file-kind";
 import { library } from "./library.svelte";
 import type { MenuAction } from "./menu-actions";
 
@@ -16,11 +17,11 @@ export interface LocalHandlers {
 }
 
 function openLabel(entry: BrowseEntry) {
-  if (entry.kind === "project" || entry.kind === "document") return "Open in editor";
+  if (entry.kind === "project" || entry.kind === "document" || isEditableTextPath(entry.path)) return "Open in editor";
   if (entry.kind === "folder") return "Open";
   if (entry.kind === "drawing") return "Open drawing";
-  if (!api.isViewablePath(entry.path)) return null;
-  return api.isPdfPath(entry.path) ? "Open PDF" : "Open image";
+  if (api.isPdfPath(entry.path)) return "Open PDF";
+  return api.isImagePath(entry.path) ? "Open image" : "Open";
 }
 
 export function localActions(entry: BrowseEntry, handlers: LocalHandlers): MenuAction[] {

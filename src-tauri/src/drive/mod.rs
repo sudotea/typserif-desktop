@@ -4,6 +4,7 @@ pub mod drawing_inputs;
 pub mod drawings;
 pub mod entries;
 pub mod find_in_files;
+pub mod image_picker;
 pub mod resources;
 pub mod search;
 pub mod shortcuts;

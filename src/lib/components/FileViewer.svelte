@@ -4,15 +4,19 @@
   import Icon from "@iconify/svelte";
   import { localCreateItems, localImportItems } from "#lib/ts/page/create-items";
   import { openLocalDrawing } from "#lib/ts/drawing/open.svelte";
+  import { openLocalFile } from "#lib/ts/file-page.svelte";
+  import { openLocalPdf } from "#lib/ts/pdf-page.svelte";
   import { pdfThumbnail } from "#lib/ts/pdf";
   import { localActions } from "#lib/ts/local-actions";
   import * as api from "#lib/ts/api";
   import type { BrowseEntry } from "#lib/ts/api";
   import TextMatches from "./search/TextMatches.svelte";
   import { driveSearch } from "#lib/ts/drive-search.svelte";
-  import { library } from "#lib/ts/library.svelte";
   import ActionMenu from "./drive/ActionMenu.svelte";
   import DriveHeader from "./drive/DriveHeader.svelte";
+  import WorkspaceMenu from "./drive/WorkspaceMenu.svelte";
+  import { workspaceMenuGroups } from "#lib/ts/page/workspace-menu";
+  import { revealItemInDir } from "@tauri-apps/plugin-opener";
   import EmptyState from "./drive/EmptyState.svelte";
   import FilterBar from "./drive/FilterBar.svelte";
   import SectionTitle from "./drive/SectionTitle.svelte";
@@ -20,15 +24,17 @@
   import LocalListView from "./local/LocalListView.svelte";
   import LocalTileCard from "./local/LocalTileCard.svelte";
   import { isContainer } from "#lib/ts/local-entries";
-  import ConfirmModal from "./ConfirmModal.svelte";
-  import SelectionBar from "./drive/SelectionBar.svelte";
-  import FolderPickerModal from "./local/FolderPickerModal.svelte";
-  import { LocalSelection } from "#lib/ts/local-selection.svelte";
+  import { isEditableTextPath } from "#lib/ts/editor/file-kind";
+  import LocalSelectionActions from "./local/LocalSelectionActions.svelte";
+  import SelectionArea from "./drive/SelectionArea.svelte";
+  import { EntrySelection } from "#lib/ts/selection/entry-selection.svelte";
+  import { ItemDrag } from "#lib/ts/selection/item-drag.svelte";
   import { refreshMirrorFolder } from "#lib/ts/mirror";
   import TagPickerModal from "./cloud/TagPickerModal.svelte";
   import { deviceTagLibrary, deviceTagNames, deviceTagsByPath, loadDeviceTags } from "#lib/ts/device-tags";
   import type { TagTarget } from "#lib/ts/tag-library";
-  import { allStarred, deleteEntries, describeEntries, isStarrable, moveEntries, setStarred } from "#lib/ts/local-bulk";
+  import { describeItems } from "#lib/ts/bulk";
+  import { canMoveInto, moveEntries } from "#lib/ts/local-bulk";
   import {
     allSortOptions,
     defaultViewFilters,
@@ -82,6 +88,7 @@
   const MENU_WIDTH = 208;
 
   let menu = $state<{ entry: BrowseEntry; x: number; y: number } | null>(null);
+  let workspaceMenu = $state<{ x: number; y: number } | null>(null);
   let nestedEntries = $state<BrowseEntry[] | null>(null);
   let filters = $state<ViewFilters>(readStoredPreference(FILTERS_KEY, defaultViewFilters));
   let viewMode = $state<ViewMode>(readStoredPreference(VIEW_MODE_KEY, "grid"));
@@ -126,6 +133,21 @@
     event.preventDefault();
     event.stopPropagation();
     menu = { entry, x: event.clientX, y: event.clientY };
+  }
+
+  function openWorkspaceMenu(event: MouseEvent) {
+    event.preventDefault();
+    if ((event.target as HTMLElement).closest("input, select, textarea")) return;
+    menu = null;
+    workspaceMenu = { x: event.clientX, y: event.clientY };
+  }
+
+  async function showInFileManager() {
+    try {
+      await revealItemInDir(await api.absolutePath(app.currentDir));
+    } catch (error) {
+      setError(error);
+    }
   }
 
   function toggleMenu(event: MouseEvent, entry: BrowseEntry) {
@@ -212,55 +234,12 @@
 
   const viewablePaths = $derived(
     visibleEntries
-      .filter((entry) => entry.kind === "file" && api.isViewablePath(entry.path))
+      .filter((entry) => entry.kind === "file" && api.isImagePath(entry.path))
       .map((entry) => entry.path),
   );
 
   function viewFile(path: string) {
     onviewfile(viewablePaths, viewablePaths.indexOf(path));
-  }
-
-  let dragging = $state<string | null>(null);
-  let dropTarget = $state<string | null>(null);
-
-  async function moveTo(source: string, destination: string) {
-    if (source === destination) return;
-    const parent = source.includes("/") ? source.slice(0, source.lastIndexOf("/")) : "";
-    if (parent === destination) return;
-    try {
-      library.moved(source, await api.moveEntry(source, destination));
-      await refreshEntries();
-    } catch (error) {
-      setError(error);
-    }
-  }
-
-  function startDrag(event: DragEvent, path: string) {
-    dragging = path;
-    event.dataTransfer?.setData("text/plain", path);
-  }
-
-  function endDrag() {
-    dragging = null;
-    dropTarget = null;
-  }
-
-  function allowDrop(event: DragEvent, path: string) {
-    if (!dragging) return;
-    event.preventDefault();
-    dropTarget = path;
-  }
-
-  function leaveDrop(path: string) {
-    if (dropTarget === path) dropTarget = null;
-  }
-
-  function handleDrop(event: DragEvent, destination: string) {
-    event.preventDefault();
-    const source = dragging ?? event.dataTransfer?.getData("text/plain");
-    dragging = null;
-    dropTarget = null;
-    if (source) moveTo(source, destination);
   }
 
   async function changeFolderColor(entry: BrowseEntry, color: string | null) {
@@ -281,16 +260,20 @@
   function activate(entry: BrowseEntry) {
     if (entry.kind === "folder") {
       browseTo(entry.path);
-    } else if (entry.kind === "project" || entry.kind === "document") {
+    } else if (entry.kind === "project" || entry.kind === "document" || isEditableTextPath(entry.path)) {
       openTarget(entry.path);
     } else if (entry.kind === "drawing") {
       openLocalDrawing(entry.path);
-    } else if (api.isViewablePath(entry.path)) {
+    } else if (api.isPdfPath(entry.path)) {
+      openLocalPdf(entry.path);
+    } else if (api.isImagePath(entry.path)) {
       viewFile(entry.path);
+    } else {
+      openLocalFile(entry.path);
     }
   }
 
-  const selection = new LocalSelection();
+  const selection = new EntrySelection();
   let tagTarget = $state<TagTarget | null>(null);
 
   loadDeviceTags();
@@ -299,41 +282,31 @@
     void app.account;
     untrack(() => refreshMirrorFolder());
   });
-  let bulkBusy = $state(false);
-  let bulkDialog = $state<"move" | "delete" | null>(null);
-  const orderedPaths = () => visibleEntries.map((entry) => entry.path);
+
+  const orderedPaths = $derived((viewMode === "list" ? visibleEntries : [...visibleContainers, ...visibleDocuments]).map((entry) => entry.path));
   const selectedEntries = $derived(visibleEntries.filter((entry) => selection.has(entry.path)));
-  const selectionFor = (entry: BrowseEntry) => selection.itemSelection(entry.path, orderedPaths);
+  const selectionFor = (entry: BrowseEntry) => selection.itemSelection(entry.path, () => orderedPaths);
+  const entriesAt = (paths: string[]) => visibleEntries.filter((entry) => paths.includes(entry.path));
 
-  $effect(() => {
-    void app.currentDir;
-    untrack(() => selection.clear());
+  const workspaceGroups = $derived(
+    workspaceMenuGroups({
+      canCreate: true,
+      uploadLabel: "Import files",
+      upload: onupload,
+      createItems,
+      selectAll: driveSearch.documentText === null && orderedPaths.length > 0 ? () => selection.selectAll(orderedPaths) : null,
+      refresh: refreshEntries,
+      extraActions: [{ label: "Show in file manager", icon: "mdi:folder-open-outline", run: showInFileManager }],
+    }),
+  );
+
+  const itemDrag = new ItemDrag(selection, {
+    canDrop: canMoveInto,
+    drop: async (paths, destination) => {
+      await moveEntries(entriesAt(paths), destination);
+      selection.clear();
+    },
   });
-
-  $effect(() => {
-    const available = new Set(visibleEntries.map((entry) => entry.path));
-    untrack(() => selection.retain(available));
-  });
-
-  async function runBulk(action: () => Promise<number>, verb: string) {
-    bulkBusy = true;
-    bulkDialog = null;
-    const failed = await action();
-    bulkBusy = false;
-    selection.clear();
-    await refreshEntries();
-    if (failed > 0) setError(`${failed} ${failed === 1 ? "item" : "items"} could not be ${verb}.`);
-  }
-
-  function handleSelectionKeys(event: KeyboardEvent) {
-    const typing = (event.target as HTMLElement).closest("input, textarea, [contenteditable]");
-    if (typing) return;
-    if (event.key === "Escape" && selection.active) selection.clear();
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a" && app.view === "files") {
-      event.preventDefault();
-      selection.selectAll(orderedPaths());
-    }
-  }
 </script>
 
 {#snippet actions(entry: BrowseEntry)}
@@ -353,23 +326,24 @@
   <FilterBar bind:filters bind:viewMode sortOptions={allSortOptions} />
 {/snippet}
 
-<div
-  class="scroll-thin h-full overflow-y-auto bg-[var(--color-surface-muted)] px-6 py-6 lg:px-10"
-  role="presentation"
-  oncontextmenu={(event) => event.preventDefault()}
+<SelectionArea
+  {selection}
+  {itemDrag}
+  keys={orderedPaths}
+  place={app.currentDir}
+  enabled={driveSearch.documentText === null}
+  describe={(paths) => describeItems(entriesAt(paths))}
+  oncontextmenu={openWorkspaceMenu}
 >
   <DriveHeader
     title={headerTitle}
     {crumbs}
-    {dropTarget}
+    dropTarget={itemDrag.target}
     uploadLabel="Import"
     {createItems}
     {importItems}
     controls={driveSearch.documentText === null ? controls : undefined}
     onnavigate={browseTo}
-    ondragovercrumb={allowDrop}
-    ondragleavecrumb={leaveDrop}
-    ondropcrumb={handleDrop}
     {onupload}
   />
 
@@ -390,15 +364,10 @@
   {:else if viewMode === "list"}
     <LocalListView
       entries={visibleEntries}
-      {dropTarget}
+      dropTarget={itemDrag.target}
       {actions}
       onactivate={activate}
       oncontextmenu={openContextMenu}
-      ondragstart={startDrag}
-      ondragend={endDrag}
-      ondragover={allowDrop}
-      ondragleave={leaveDrop}
-      ondrop={handleDrop}
       {selectionFor}
     />
   {:else}
@@ -410,15 +379,10 @@
             <LocalFolderCard
               {entry}
               location={parentLabel(entry)}
-              dropActive={dropTarget === entry.path}
+              dropActive={itemDrag.target === entry.path}
               {actions}
               onactivate={activate}
               oncontextmenu={openContextMenu}
-              ondragstart={startDrag}
-              ondragend={endDrag}
-              ondragover={allowDrop}
-              ondragleave={leaveDrop}
-              ondrop={handleDrop}
               selection={selectionFor(entry)}
             />
           {/each}
@@ -438,8 +402,6 @@
               {actions}
               onactivate={activate}
               oncontextmenu={openContextMenu}
-              ondragstart={startDrag}
-              ondragend={endDrag}
               selection={selectionFor(entry)}
             />
           {/each}
@@ -447,51 +409,19 @@
       </section>
     {/if}
   {/if}
-</div>
-
-<svelte:window onkeydown={handleSelectionKeys} />
+</SelectionArea>
 
 {#if tagTarget}
   <TagPickerModal target={tagTarget} library={deviceTagLibrary} onclose={() => (tagTarget = null)} />
 {/if}
 
-{#if selectedEntries.length > 0}
-  <SelectionBar
-    count={selectedEntries.length}
-    canStar={selectedEntries.some(isStarrable)}
-    starred={allStarred(selectedEntries)}
-    busy={bulkBusy}
-    onmove={() => (bulkDialog = "move")}
-    onstar={() => setStarred(selectedEntries, !allStarred(selectedEntries))}
-    ondelete={() => (bulkDialog = "delete")}
-    onclear={() => selection.clear()}
-  />
+{#if workspaceMenu}
+  {#key workspaceMenu}
+    <WorkspaceMenu groups={workspaceGroups} x={workspaceMenu.x} y={workspaceMenu.y} onclose={() => (workspaceMenu = null)} />
+  {/key}
 {/if}
 
-{#if bulkDialog === "move"}
-  <FolderPickerModal
-    title="Move {selectedEntries.length} {selectedEntries.length === 1 ? 'item' : 'items'}"
-    icon="mdi:folder-move-outline"
-    confirmLabel="Move here"
-    start={app.currentDir}
-    excluded={selectedEntries.map((entry) => entry.path)}
-    onpick={(destination) => {
-      const chosen = selectedEntries;
-      runBulk(() => moveEntries(chosen, destination), "moved");
-    }}
-    onclose={() => (bulkDialog = null)}
-  />
-{:else if bulkDialog === "delete"}
-  <ConfirmModal
-    title="Delete items"
-    message="Delete {describeEntries(selectedEntries)} from this device? Folders are deleted with everything inside them."
-    onconfirm={() => {
-      const chosen = selectedEntries;
-      runBulk(() => deleteEntries(chosen), "deleted");
-    }}
-    onclose={() => (bulkDialog = null)}
-  />
-{/if}
+<LocalSelectionActions {selection} entries={selectedEntries} />
 
 {#if menu}
   {@const { entry, x, y } = menu}

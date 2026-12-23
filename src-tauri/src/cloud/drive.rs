@@ -1,4 +1,5 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::db::Store;
@@ -117,6 +118,16 @@ pub fn cloud_list_files(
 }
 
 #[tauri::command(async)]
+pub fn cloud_image_data(app: AppHandle, store: State<'_, Store>, file_id: String) -> Result<String, String> {
+    let (server_url, token) = cloud_credentials(&app, &store)?;
+    let file = sync::pull_account_file(&server_url, &token, &file_id)?;
+    if !file.mime_type.starts_with("image/") {
+        return Err("The file is not an image".to_string());
+    }
+    Ok(format!("data:{};base64,{}", file.mime_type, file.content))
+}
+
+#[tauri::command(async)]
 pub fn cloud_download_file(
     app: AppHandle,
     store: State<'_, Store>,
@@ -136,6 +147,25 @@ pub fn cloud_download_file(
     std::fs::write(&destination, bytes).map_err(|e| e.to_string())?;
 
     Ok(format!("{}/{}", assets::ASSETS_DIR, file.name))
+}
+
+#[derive(Serialize)]
+pub struct CloudFileBytes {
+    content: String,
+    version: String,
+}
+
+#[tauri::command(async)]
+pub fn cloud_read_file(app: AppHandle, store: State<'_, Store>, file_id: String) -> Result<CloudFileBytes, String> {
+    let (server_url, token) = cloud_credentials(&app, &store)?;
+    let file = sync::pull_account_file(&server_url, &token, &file_id)?;
+    Ok(CloudFileBytes { content: file.content, version: file.updated_at.unwrap_or_default() })
+}
+
+#[tauri::command(async)]
+pub fn cloud_replace_file(app: AppHandle, store: State<'_, Store>, file_id: String, content: String, version: String) -> Result<Option<String>, String> {
+    let (server_url, token) = cloud_credentials(&app, &store)?;
+    sync::replace_account_file(&server_url, &token, &file_id, &content, &version)
 }
 
 #[tauri::command(async)]
@@ -161,6 +191,15 @@ pub fn guess_mime_type(name: &str) -> &'static str {
         "otf" => "font/otf",
         "ttc" | "otc" => "font/collection",
         "pdf" => "application/pdf",
+        "csv" => "text/csv",
+        "tsv" => "text/tab-separated-values",
+        "md" | "markdown" => "text/markdown",
+        "txt" | "typ" | "tex" | "bib" | "csl" | "yml" | "yaml" | "toml" => "text/plain",
+        "json" => "application/json",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "zip" => "application/zip",
         _ => "application/octet-stream",
     }
 }
@@ -187,6 +226,18 @@ pub fn cloud_upload_file(
         &data,
         folder_id.as_deref(),
     )
+}
+
+#[tauri::command(async)]
+pub fn cloud_upload_source(app: AppHandle, store: State<'_, Store>, path: String, folder_id: Option<String>) -> Result<(), String> {
+    let (server_url, token) = cloud_credentials(&app, &store)?;
+    let title = std::path::Path::new(&path)
+        .file_stem()
+        .map(|value| value.to_string_lossy().to_string())
+        .ok_or_else(|| format!("'{}' has no file name", path))?;
+    let content = std::fs::read_to_string(&path).map_err(|error| format!("'{title}' could not be read: {error}"))?;
+    let language = if path.to_lowercase().ends_with(".tex") { "latex" } else { "typst" };
+    sync::create_document(&server_url, &token, &title, &content, folder_id.as_deref(), language).map(|_| ())
 }
 
 #[tauri::command(async)]
@@ -219,6 +270,7 @@ pub fn cloud_delete_document(
 ) -> Result<(), String> {
     let (server_url, token) = cloud_credentials(&app, &store)?;
     sync::delete_document(&server_url, &token, &document_id)?;
+    crate::cloud::document_assets::forget(&app, &document_id);
 
     if let Ok(links) = store.all_document_links() {
         if let Some((path, _, _)) = links.into_iter().find(|(_, id, _)| id == &document_id) {

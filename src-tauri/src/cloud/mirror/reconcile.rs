@@ -1,5 +1,5 @@
-use super::layout::{item_name, local_name, parent_of, safe_name};
-use super::records::{Kind, Record};
+use super::layout::{is_inside, item_name, local_name, parent_of, safe_name};
+use super::records::{self, Kind, Record};
 use super::space::SpaceSync;
 use crate::join_path;
 
@@ -17,7 +17,7 @@ impl SpaceSync<'_> {
 
     fn forget_outside_root(&mut self) {
         let inside = format!("{}/", self.root);
-        let stale: Vec<Record> = self.records.iter().filter(|record| !record.path.starts_with(&inside)).cloned().collect();
+        let stale: Vec<Record> = self.records.iter().filter(|record| !record.path.starts_with(&inside) && !self.is_in_extra(&record.path)).cloned().collect();
         for record in stale {
             self.forget(&record);
         }
@@ -34,6 +34,13 @@ impl SpaceSync<'_> {
             let Some(mut record) = self.records.iter().find(|current| current.kind == Kind::Folder && current.cloud_id == stale.cloud_id).cloned() else { continue };
             let Some(cloud) = self.snapshot.folder(&record.cloud_id).cloned() else { continue };
             if !self.layout.exists(&record.path) {
+                continue;
+            }
+            if self.is_extra_root(&record.path) {
+                record.name = cloud.name;
+                record.folder_id = cloud.parent_id;
+                record.synced_path = record.path.clone();
+                self.remember(record);
                 continue;
             }
             let local_moved = record.path != record.synced_path;
@@ -53,7 +60,10 @@ impl SpaceSync<'_> {
                         record.folder_id = parent_id;
                         self.report.renamed += 1;
                     }
-                    Err(error) => self.problem(&record.path, error),
+                    Err(error) => {
+                        self.problem(&record.path, error);
+                        continue;
+                    }
                 }
             } else if cloud_moved {
                 let folder_paths = self.layout.folder_paths(&self.records);
@@ -76,8 +86,10 @@ impl SpaceSync<'_> {
                 record.folder_id = cloud.parent_id.clone();
             }
             record.synced_path = record.path.clone();
-            self.remember(record);
-            self.reload_records();
+            if !self.records.contains(&record) {
+                self.remember(record);
+                self.reload_records();
+            }
         }
     }
 
@@ -87,7 +99,8 @@ impl SpaceSync<'_> {
             let cloud = self.snapshot.find(record.kind, &record.cloud_id).cloned();
             let here = self.layout.exists(&record.path);
             match (cloud, here) {
-                (None, true) => match self.layout.move_to_trash(&self.root, &record.path) {
+                (None, _) if !self.snapshot.is_complete_for(record.kind) => continue,
+                (None, true) => match self.layout.move_to_trash(&self.root_of(&record.path), &record.path) {
                     Ok(()) => {
                         self.report.trashed_here += 1;
                         self.forget(&record);
@@ -96,12 +109,15 @@ impl SpaceSync<'_> {
                 },
                 (None, false) => self.forget(&record),
                 (Some(_), false) => {
-                    if self.shared {
+                    if self.shared || (self.writable && !record.delete_requested) {
                         continue;
                     }
                     if self.writable {
                         match self.cloud.delete(record.kind, &record.cloud_id) {
-                            Ok(()) => self.report.trashed_in_cloud += 1,
+                            Ok(()) => {
+                                self.report.trashed_in_cloud += 1;
+                                self.snapshot.remove(record.kind, &record.cloud_id);
+                            }
                             Err(error) => {
                                 self.problem(&record.path, error);
                                 continue;
@@ -111,6 +127,7 @@ impl SpaceSync<'_> {
                     self.forget(&record);
                 }
                 (Some(cloud), true) => {
+                    self.cancel_delete(&mut record);
                     let local_moved = record.path != record.synced_path;
                     let cloud_moved = cloud.name != record.name || cloud.folder_id != record.folder_id || (!local_moved && self.misplaced(&record, cloud.folder_id.as_deref()));
                     let mut name = cloud.name.clone();
@@ -122,7 +139,10 @@ impl SpaceSync<'_> {
                                 folder_id = pushed_folder;
                                 self.report.renamed += 1;
                             }
-                            Err(error) => self.problem(&record.path, error),
+                            Err(error) => {
+                                self.problem(&record.path, error);
+                                continue;
+                            }
                         }
                     } else if cloud_moved {
                         if let Err(error) = self.follow_cloud_location(&mut record, &cloud.name, cloud.folder_id.as_deref()) {
@@ -139,6 +159,16 @@ impl SpaceSync<'_> {
                 }
             }
         }
+    }
+
+    fn cancel_delete(&mut self, record: &mut Record) {
+        if !record.delete_requested {
+            return;
+        }
+        if let Err(error) = records::request_delete(self.layout.store, &record.path, false) {
+            self.problem(&record.path, error);
+        }
+        record.delete_requested = false;
     }
 
     fn misplaced(&self, record: &Record, folder_id: Option<&str>) -> bool {
@@ -191,7 +221,11 @@ impl SpaceSync<'_> {
             self.problem(&record.path, error);
         }
         record.cloud_updated_at = Some(cloud_updated_at.to_string());
-        record.local_modified = self.layout.modified(&record.path);
+        let modified = self.layout.modified(&record.path);
+        if record.content_hash.is_none() || modified != record.local_modified || cloud_changed {
+            record.content_hash = self.layout.content_hash(&record.path);
+        }
+        record.local_modified = modified;
     }
 
     fn pull_drawing(&mut self, record: &Record, keep_local_copy: bool) -> Result<(), String> {
@@ -208,17 +242,29 @@ impl SpaceSync<'_> {
     fn reconcile_folder_deletions(&mut self) {
         let mut folders: Vec<Record> = self.records.iter().filter(|record| record.kind == Kind::Folder).cloned().collect();
         folders.sort_by_key(|record| std::cmp::Reverse(depth(&record.path)));
-        for record in folders {
+        for mut record in folders {
             let in_cloud = self.snapshot.folder(&record.cloud_id).is_some();
             let here = self.layout.exists(&record.path);
             if in_cloud && here {
+                self.cancel_delete(&mut record);
+                continue;
+            }
+            if in_cloud && self.writable && self.holds_items(&record) {
+                continue;
+            }
+            if self.holds_unlisted_items(&record) || !self.layout.exists(&self.root_of(&record.path)) {
+                continue;
+            }
+            let is_kept = self.is_extra_root(&record.path) || (in_cloud && self.holds_extra_folder(&record.cloud_id));
+            if is_kept {
+                self.forget(&record);
                 continue;
             }
             if here {
                 let removed = if self.layout.is_empty_folder(&record.path) {
                     self.layout.full(&record.path).and_then(|full| std::fs::remove_dir_all(full).map_err(|e| e.to_string()))
                 } else {
-                    self.layout.move_to_trash(&self.root, &record.path)
+                    self.layout.move_to_trash(&self.root_of(&record.path), &record.path)
                 };
                 if let Err(error) = removed {
                     self.problem(&record.path, error);
@@ -230,8 +276,23 @@ impl SpaceSync<'_> {
                     continue;
                 }
                 self.report.trashed_in_cloud += 1;
+                self.snapshot.remove(Kind::Folder, &record.cloud_id);
             }
             self.forget(&record);
         }
+    }
+
+    fn holds_unlisted_items(&self, folder: &Record) -> bool {
+        self.records.iter().any(|record| !self.snapshot.is_complete_for(record.kind) && is_inside(&record.path, &folder.path))
+    }
+
+    fn holds_items(&self, folder: &Record) -> bool {
+        let missing_parent = self
+            .records
+            .iter()
+            .filter(|record| record.kind == Kind::Folder && is_inside(&folder.path, &record.path) && !self.layout.exists(&record.path))
+            .min_by_key(|record| depth(&record.path));
+        let scope = missing_parent.filter(|_| !folder.delete_requested).unwrap_or(folder);
+        self.records.iter().any(|record| record.kind != Kind::Folder && is_inside(&record.path, &scope.path))
     }
 }

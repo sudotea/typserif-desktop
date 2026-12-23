@@ -147,7 +147,7 @@ const SCHEMA: [&str; 18] = [
     )",
 ];
 
-const MIGRATIONS: [&str; 8] = [
+const MIGRATIONS: [&str; 10] = [
     "ALTER TABLE document_links ADD COLUMN synced_at TEXT",
     "ALTER TABLE projects RENAME COLUMN space_id TO cloud_project_id",
     "ALTER TABLE git_links ADD COLUMN provider TEXT NOT NULL DEFAULT 'github'",
@@ -156,6 +156,8 @@ const MIGRATIONS: [&str; 8] = [
     "ALTER TABLE git_links ADD COLUMN use_app_key INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE projects ADD COLUMN account_key TEXT",
     "ALTER TABLE document_links ADD COLUMN account_key TEXT",
+    "ALTER TABLE mirror_items ADD COLUMN content_hash TEXT",
+    "ALTER TABLE mirror_items ADD COLUMN delete_requested INTEGER NOT NULL DEFAULT 0",
 ];
 
 fn visible(account_key: &Option<String>) -> bool {
@@ -202,6 +204,15 @@ impl Store {
             .lock()
             .map_err(|_| "Local database lock poisoned".to_string())?;
         run(&connection).map_err(|e| e.to_string())
+    }
+
+    fn in_transaction<T>(&self, run: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> Result<T, String> {
+        self.with(|connection| {
+            let transaction = connection.unchecked_transaction()?;
+            let result = run(&transaction)?;
+            transaction.commit()?;
+            Ok(result)
+        })
     }
 
     pub fn settings(&self) -> Result<Option<Settings>, String> {
@@ -295,7 +306,7 @@ impl Store {
             "UPDATE mirror_items SET path = ?2 || substr(path, length(?1) + 1) WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
             "UPDATE device_tag_items SET path = ?2 || substr(path, length(?1) + 1) WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
         ];
-        self.with(|connection| {
+        self.in_transaction(|connection| {
             for statement in MOVES {
                 connection.execute(statement, params![from, to])?;
             }
@@ -309,7 +320,38 @@ impl Store {
             "DELETE FROM base_files WHERE project_path = ?1 OR substr(project_path, 1, length(?1) + 1) = ?1 || '/'",
             "DELETE FROM document_links WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
         ];
-        self.with(|connection| {
+        self.in_transaction(|connection| {
+            for statement in FORGETS {
+                connection.execute(statement, params![path])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn unlink_tracked_paths(&self, path: &str) -> Result<(), String> {
+        const UNLINKS: [&str; 3] = [
+            "UPDATE projects SET cloud_project_id = NULL, last_synced_at = NULL, account_key = NULL WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
+            "DELETE FROM base_files WHERE project_path = ?1 OR substr(project_path, 1, length(?1) + 1) = ?1 || '/'",
+            "DELETE FROM document_links WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
+        ];
+        self.in_transaction(|connection| {
+            for statement in UNLINKS {
+                connection.execute(statement, params![path])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn forget_unlinked_projects(&self, path: &str) -> Result<(), String> {
+        const FORGETS: [&str; 2] = [
+            "DELETE FROM base_files WHERE project_path IN (
+                SELECT path FROM projects
+                WHERE cloud_project_id IS NULL AND (path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/')
+             )",
+            "DELETE FROM projects
+             WHERE cloud_project_id IS NULL AND (path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/')",
+        ];
+        self.in_transaction(|connection| {
             for statement in FORGETS {
                 connection.execute(statement, params![path])?;
             }
@@ -356,7 +398,7 @@ impl Store {
     }
 
     pub fn save_meta(&self, project: &str, meta: &ProjectMeta) -> Result<(), String> {
-        self.with(|connection| {
+        self.in_transaction(|connection| {
             let active = crate::accounts::saved::active_key();
             let owner = meta.cloud_project_id.as_ref().and(active.clone());
             connection.execute(
@@ -377,7 +419,6 @@ impl Store {
                 ],
             )?;
 
-            let mut keep: Vec<String> = Vec::new();
             for (file, hash) in &meta.base_hashes {
                 connection.execute(
                     "INSERT INTO base_files (project_path, file_path, hash)
@@ -385,7 +426,6 @@ impl Store {
                      ON CONFLICT(project_path, file_path) DO UPDATE SET hash = excluded.hash",
                     params![project, file, hash],
                 )?;
-                keep.push(file.clone());
             }
 
             let mut statement = connection
@@ -395,7 +435,7 @@ impl Store {
                 .collect::<rusqlite::Result<Vec<String>>>()?;
 
             for file in existing {
-                if !keep.contains(&file) {
+                if !meta.base_hashes.contains_key(&file) {
                     connection.execute(
                         "DELETE FROM base_files WHERE project_path = ?1 AND file_path = ?2",
                         params![project, file],
@@ -408,7 +448,7 @@ impl Store {
     }
 
     pub fn forget_project(&self, project: &str) -> Result<(), String> {
-        self.with(|connection| {
+        self.in_transaction(|connection| {
             connection.execute(
                 "DELETE FROM base_files WHERE project_path = ?1",
                 params![project],
@@ -422,7 +462,7 @@ impl Store {
     }
 
     pub fn rename_project(&self, from: &str, to: &str) -> Result<(), String> {
-        self.with(|connection| {
+        self.in_transaction(|connection| {
             connection.execute(
                 "UPDATE projects SET path = ?2 WHERE path = ?1",
                 params![from, to],
@@ -530,6 +570,30 @@ impl Store {
                             synced_at: row.get(4)?,
                         })
                     },
+                )
+                .optional()
+        })
+    }
+
+    pub fn linked_document_id(&self, path: &str) -> Result<Option<String>, String> {
+        self.with(|connection| {
+            connection
+                .query_row(
+                    "SELECT document_id FROM document_links WHERE path = ?1 AND (account_key IS NULL OR ?2 IS NULL OR account_key = ?2)",
+                    params![path, crate::accounts::saved::active_key()],
+                    |row| row.get(0),
+                )
+                .optional()
+        })
+    }
+
+    pub fn document_synced_at(&self, path: &str) -> Result<Option<Option<String>>, String> {
+        self.with(|connection| {
+            connection
+                .query_row(
+                    "SELECT synced_at FROM document_links WHERE path = ?1 AND (account_key IS NULL OR ?2 IS NULL OR account_key = ?2)",
+                    params![path, crate::accounts::saved::active_key()],
+                    |row| row.get(0),
                 )
                 .optional()
         })

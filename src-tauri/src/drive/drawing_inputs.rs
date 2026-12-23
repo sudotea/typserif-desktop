@@ -7,6 +7,7 @@ use typst::foundations::{Bytes, Dict, Str, Value};
 use super::drawing_images::drawing_svg;
 use super::drawings::DRAWING_EXTENSION;
 use super::workspace::{load_settings, workspace_root, Target};
+use crate::cloud::mirror::extra_folders::{self, ExtraFolder};
 use crate::cloud::mirror::layout::{safe_name, SHARED_FOLDER, TEAMS_FOLDER};
 use crate::db::Store;
 
@@ -45,10 +46,17 @@ fn requested_keys(files: &HashMap<String, Vec<u8>>) -> BTreeSet<String> {
     sources.iter().flat_map(|text| literal_paths(text)).map(input_key).collect()
 }
 
-fn drive_base(app: &AppHandle, store: &Store, target: &Target) -> Option<PathBuf> {
+fn extra_sync_folders(app: &AppHandle, store: &Store) -> Vec<ExtraFolder> {
+    load_settings(app, store).map(|settings| extra_folders::load(app, store, &settings.mirror_extra_folders)).unwrap_or_default()
+}
+
+fn drive_base(app: &AppHandle, store: &Store, target: &Target, extras: &[ExtraFolder]) -> Option<PathBuf> {
     let root = workspace_root(app, store).ok()?;
     let mirror = load_settings(app, store).ok()?.mirror_folder?;
     let mirror_root = root.join(&mirror);
+    if extras.iter().any(|extra| target.root.starts_with(&extra.location)) {
+        return Some(mirror_root);
+    }
     let inside = target.root.strip_prefix(&mirror_root).ok()?;
     let mut parts = inside.components().map(|part| part.as_os_str().to_string_lossy().to_string());
     match parts.next().as_deref() {
@@ -56,6 +64,12 @@ fn drive_base(app: &AppHandle, store: &Store, target: &Target) -> Option<PathBuf
         Some(TEAMS_FOLDER) => parts.next().map(|team| mirror_root.join(TEAMS_FOLDER).join(team)),
         _ => Some(mirror_root),
     }
+}
+
+fn drawing_in_extra_folder(extras: &[ExtraFolder], key: &str) -> Option<PathBuf> {
+    let (folder, rest) = key.trim_start_matches('/').split_once('/')?;
+    let extra = extras.iter().find(|extra| extra.name == safe_name(folder))?;
+    Some(drawing_file(Path::new(&extra.location), rest))
 }
 
 fn drawing_file(base: &Path, key: &str) -> PathBuf {
@@ -74,9 +88,12 @@ pub fn add_drawing_inputs(app: &AppHandle, store: &Store, target: &Target, files
     if keys.is_empty() {
         return;
     }
-    let Some(base) = drive_base(app, store, target) else { return };
+    let extras = extra_sync_folders(app, store);
+    let Some(base) = drive_base(app, store, target, &extras) else { return };
+    let is_personal = !base.parent().is_some_and(|parent| parent.ends_with(TEAMS_FOLDER));
     for key in &keys {
-        let file = drawing_file(&base, key);
+        let in_extra_folder = if is_personal { drawing_in_extra_folder(&extras, key) } else { None };
+        let file = in_extra_folder.unwrap_or_else(|| drawing_file(&base, key));
         let Ok(scene) = std::fs::read(&file) else { continue };
         if let Some(svg) = drawing_svg(&file.to_string_lossy(), &scene) {
             files.insert(format!("{INPUT_FOLDER}{}", key.trim_start_matches('/')), svg);

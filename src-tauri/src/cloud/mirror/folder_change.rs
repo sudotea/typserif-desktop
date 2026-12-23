@@ -2,13 +2,10 @@ use std::path::Path;
 
 use tauri::AppHandle;
 
+use super::layout::is_inside;
 use super::records;
 use crate::db::Store;
 use crate::drive::workspace::workspace_path;
-
-fn is_inside(path: &str, folder: &str) -> bool {
-    path == folder || path.starts_with(&format!("{folder}/"))
-}
 
 fn holds_no_files(folder: &Path) -> bool {
     let Ok(entries) = std::fs::read_dir(folder) else { return false };
@@ -35,7 +32,7 @@ pub fn move_sync_folder(app: &AppHandle, store: &Store, from: &str, to: &str) ->
     let old_folder = workspace_path(app, store, from)?;
     let new_folder = workspace_path(app, store, to)?;
     if !old_folder.is_dir() {
-        return records::forget_all(store);
+        return records::forget_inside(store, from);
     }
     clear_target(&new_folder, to)?;
     if let Some(parent) = new_folder.parent() {

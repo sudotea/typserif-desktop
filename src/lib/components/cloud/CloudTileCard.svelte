@@ -2,18 +2,21 @@
   import Icon from "@iconify/svelte";
   import TagChips from "./TagChips.svelte";
   import { fileIcon, formatShortDate, isFontName, type CloudEntry } from "#lib/ts/cloud-entries";
+  import type { ItemSelection } from "#lib/ts/selection/entry-selection.svelte";
+  import SelectCheckbox from "../drive/SelectCheckbox.svelte";
   import CloudSyncBadge from "./CloudSyncBadge.svelte";
   import PageThumbnail from "../PageThumbnail.svelte";
+  import { whenVisible } from "#lib/ts/when-visible";
 
   interface Props {
     entry: CloudEntry;
     thumbnail: { kind: string; data: string } | null;
+    onvisible: (entry: CloudEntry) => void;
     onmenu: (entry: CloudEntry, x: number, y: number) => void;
-    ondragstart: (event: DragEvent, entry: CloudEntry) => void;
-    ondragend: () => void;
+    selection?: ItemSelection;
   }
 
-  let { entry, thumbnail, onmenu, ondragstart, ondragend }: Props = $props();
+  let { entry, thumbnail, onvisible, onmenu, selection }: Props = $props();
 
   const isDocument = $derived(entry.kind === "document" || entry.kind === "drawing");
   const placeholderIcon = $derived(entry.kind === "drawing" ? "mdi:draw" : isDocument ? "ph:file-text" : fileIcon(entry.name));
@@ -36,17 +39,19 @@
 
 <div
   class="drive-card group flex flex-col overflow-hidden
-    {entry.syncState === 'pending' ? 'border-[var(--color-accent)]/50' : ''}"
+    {entry.syncState === 'pending' ? 'border-[var(--color-accent)]/50' : ''}
+    {selection?.selected ? 'ring-2 ring-[var(--color-accent)]' : ''}"
   role="button"
   tabindex="0"
-  draggable="true"
-  onclick={entry.open}
+  data-drive-item={entry.key}
+  onclick={(event) => {
+    if (!selection?.click(event)) entry.open();
+  }}
   onkeydown={(event) => event.key === "Enter" && entry.open()}
   oncontextmenu={openMenuAtCursor}
-  ondragstart={(event) => ondragstart(event, entry)}
-  ondragend={ondragend}
+  use:whenVisible={() => onvisible(entry)}
 >
-  <div class="relative">
+  <div class="relative flex flex-grow flex-col">
     <PageThumbnail
       {thumbnail}
       name={entry.name}
@@ -60,28 +65,27 @@
         <CloudSyncBadge syncState={entry.syncState} />
       </span>
     {/if}
+    {#if selection}
+      <SelectCheckbox {selection} label={entry.name} class="absolute right-2 top-2 z-10 bg-[var(--color-surface)] p-0.5 shadow-sm" />
+    {/if}
   </div>
 
-  <div class="flex flex-grow flex-col p-4">
-    <div class="flex items-center justify-between gap-1">
-      <h3 class="pointer-events-none truncate text-lg font-semibold text-[var(--color-ink)]" title={entry.name}>{entry.name}</h3>
+  <div class="flex shrink-0 flex-col gap-1 py-2 pl-3 pr-2">
+    <div class="flex items-center gap-1">
+      <h3 class="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--color-ink)]" title={entry.name}>{entry.name}</h3>
       <button
-        class="icon-btn"
+        class="icon-btn shrink-0"
         aria-label="{isDocument ? 'Document' : 'File'} actions"
         onclick={openMenuFromButton}
         onkeydown={(event) => event.stopPropagation()}
       >
-        <Icon icon="mdi:dots-vertical" class="text-xl" />
+        <Icon icon="mdi:dots-vertical" class="text-lg" />
       </button>
     </div>
-    <div class="mt-2"><TagChips kind={entry.kind === "drawing" ? "document" : entry.kind} id={entry.id} /></div>
-    <p class="pointer-events-none mt-2 flex items-center gap-1 text-xs text-[var(--color-ink-muted)]">
-      <Icon icon={isDocument ? "mdi:clock-outline" : isFontName(entry.name) ? "mdi:format-font" : "mdi:image-outline"} class="text-sm" />
-      {dateLabel}
-      {#if entry.detail !== "Document" && isDocument}
-        <span class="opacity-60">·</span>
-        {entry.detail}
-      {/if}
-    </p>
+    <div class="flex h-6 items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
+      <Icon icon={isDocument ? "mdi:clock-outline" : isFontName(entry.name) ? "mdi:format-font" : "mdi:image-outline"} class="shrink-0 text-sm" />
+      <span class="min-w-0 flex-1 truncate">{dateLabel}{entry.detail !== "Document" && isDocument ? ` · ${entry.detail}` : ""}</span>
+    </div>
+    <TagChips kind={entry.kind === "drawing" ? "document" : entry.kind} id={entry.id} />
   </div>
 </div>

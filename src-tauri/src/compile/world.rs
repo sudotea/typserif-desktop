@@ -1,6 +1,6 @@
 use chrono::Datelike;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use typst::diag::{FileError, FileResult};
 use typst::format::Format;
@@ -26,6 +26,7 @@ pub struct ProjectWorld {
     book: typst::utils::LazyHash<FontBook>,
     fonts: Vec<Font>,
     packages: SystemPackages,
+    missing_files: Mutex<BTreeSet<String>>,
 }
 
 fn normalize_path(path: &str) -> String {
@@ -119,7 +120,12 @@ impl ProjectWorld {
             book: typst::utils::LazyHash::new(book),
             fonts,
             packages,
+            missing_files: Mutex::default(),
         }
+    }
+
+    pub fn missing_files(&self) -> Vec<String> {
+        self.missing_files.lock().unwrap_or_else(PoisonError::into_inner).iter().cloned().collect()
     }
 
     fn load_bytes(&self, id: FileId) -> FileResult<Bytes> {
@@ -137,10 +143,11 @@ impl ProjectWorld {
             return root.load(id.vpath());
         }
 
-        self.files
-            .get(&path)
-            .cloned()
-            .ok_or_else(|| FileError::NotFound(path.into()))
+        if let Some(data) = self.files.get(&path) {
+            return Ok(data.clone());
+        }
+        self.missing_files.lock().unwrap_or_else(PoisonError::into_inner).insert(path.clone());
+        Err(FileError::NotFound(path.into()))
     }
 }
 

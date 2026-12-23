@@ -42,6 +42,11 @@ export async function openCloudSpace(teamId: string | null, folder: null | "shar
   await openCloudFolder(folder);
 }
 
+export async function showTrashOf(teamId: string | null) {
+  await applySpace(teamId);
+  await openCloudFolder(null);
+}
+
 export function activeCloudSpace(): api.CloudSpace | null {
   return app.cloudSpaces.find((space) => space.id === app.cloudSpace) ?? null;
 }

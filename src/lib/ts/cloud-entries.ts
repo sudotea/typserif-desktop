@@ -1,3 +1,4 @@
+import { isDataName } from "#lib/ts/data-table/data-file";
 import * as api from "./api";
 import type { ShareItem } from "./sharing";
 import type { MenuAction } from "./menu-actions";
@@ -32,6 +33,7 @@ export interface CloudEntry {
   kind: CloudKind;
   id: string;
   name: string;
+  folderId: string | null;
   detail: string;
   role: string | null;
   modified: string | null;
@@ -119,6 +121,7 @@ export function folderEntry(folder: CloudFolder, handlers: CloudHandlers): Cloud
     kind: "folder",
     id: folder.id,
     name: folder.name,
+    folderId: folder.parent_id ?? null,
     detail: "Folder",
     role: null,
     modified: null,
@@ -169,6 +172,7 @@ export function projectEntry(
     kind: "project",
     id: project.id,
     name: project.name,
+    folderId: project.folder_id ?? null,
     detail: project.role === "owner" ? "Project" : capitalize(project.role),
     role: project.role,
     modified: project.updated_at,
@@ -211,6 +215,7 @@ export function documentEntry(
     kind: "document",
     id: document.id,
     name: document.title,
+    folderId: document.folder_id ?? null,
     detail: document.role === "owner" ? "Document" : capitalize(document.role),
     role: document.role,
     modified: document.updated_at,
@@ -242,6 +247,7 @@ export function drawingEntry(drawing: CloudDocument, handlers: CloudHandlers): C
     kind: "drawing",
     id: drawing.id,
     name: drawing.title,
+    folderId: drawing.folder_id ?? null,
     detail: drawing.role === "owner" ? "Drawing" : capitalize(drawing.role),
     role: drawing.role,
     modified: drawing.updated_at,
@@ -262,6 +268,7 @@ export function fileEntry(file: CloudFile, handlers: CloudHandlers): CloudEntry 
     kind: "file",
     id: file.id,
     name: file.name,
+    folderId: file.folder_id ?? null,
     detail: fileKindLabel(file.name),
     role: null,
     modified: file.created_at,
@@ -292,14 +299,15 @@ export function isFontName(name: string) {
 function fileKindLabel(name: string) {
   if (api.isImagePath(name)) return "Image";
   if (isFontName(name)) return "Font";
-  if (/\.pdf$/i.test(name)) return "PDF";
+  if (api.isPdfPath(name)) return "PDF";
   return "File";
 }
 
 export function fileIcon(name: string) {
   if (api.isImagePath(name)) return "ph:image";
+  if (isDataName(name)) return "ph:table";
   if (isFontName(name)) return "ph:text-aa";
-  if (/\.pdf$/i.test(name)) return "ph:file-pdf";
+  if (api.isPdfPath(name)) return "ph:file-pdf";
   return "ph:file";
 }
 

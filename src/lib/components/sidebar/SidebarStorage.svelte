@@ -2,7 +2,7 @@
   import Icon from "@iconify/svelte";
   import * as api from "#lib/ts/api";
   import { activeCloudSpace } from "#lib/ts/cloud-spaces";
-  import { formatBytes } from "#lib/ts/git";
+  import { formatSize } from "#lib/ts/file-size";
   import { app } from "#lib/ts/state.svelte";
 
   let { collapsed }: { collapsed: boolean } = $props();
@@ -14,7 +14,7 @@
   const quota = $derived(storage?.quota_bytes ?? 0);
   const percent = $derived(quota > 0 ? Math.min(100, (used / quota) * 100) : 0);
   const isFull = $derived(quota > 0 && used >= quota);
-  const label = $derived(quota > 0 ? `${formatBytes(used)} of ${formatBytes(quota)}` : `${formatBytes(used)} used`);
+  const label = $derived(quota > 0 ? `${formatSize(used)} of ${formatSize(quota)}` : `${formatSize(used)} used`);
   const spaceName = $derived(activeCloudSpace()?.name ?? "Cloud storage");
   const breakdown = $derived(
     storage
@@ -25,7 +25,7 @@
           ["Fonts", storage.fonts_size_bytes],
           ["Trash", storage.trash_size_bytes],
         ]
-          .map(([name, bytes]) => `${name} ${formatBytes(Number(bytes))}`)
+          .map(([name, bytes]) => `${name} ${formatSize(Number(bytes))}`)
           .join(" · ")
       : "",
   );

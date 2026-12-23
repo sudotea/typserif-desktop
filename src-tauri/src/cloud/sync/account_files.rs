@@ -15,7 +15,16 @@ pub struct CloudFile {
 #[derive(Deserialize)]
 pub struct CloudFileContent {
     pub name: String,
+    #[serde(default)]
+    pub mime_type: String,
     pub content: String,
+    #[serde(default)]
+    pub updated_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ReplacedFile {
+    updated_at: Option<String>,
 }
 
 pub fn list_account_files(
@@ -73,6 +82,21 @@ pub fn pull_account_file(
         .map_err(describe)?
         .into_json::<CloudFileContent>()
         .map_err(|e| e.to_string())
+}
+
+pub fn replace_account_file(server_url: &str, token: &str, file_id: &str, content: &str, base: &str) -> Result<Option<String>, String> {
+    let response = agent()
+        .put(&endpoint(server_url, &format!("/files/{}/data", file_id)))
+        .set("Authorization", &format!("Bearer {}", token))
+        .send_json(ureq::json!({ "content": content, "base": base }));
+    match response {
+        Ok(saved) => {
+            let file = saved.into_json::<ReplacedFile>().map_err(|error| error.to_string())?;
+            Ok(Some(file.updated_at.unwrap_or_default()))
+        }
+        Err(ureq::Error::Status(409, _)) => Ok(None),
+        Err(error) => Err(describe(error)),
+    }
 }
 
 pub fn delete_account_file(server_url: &str, token: &str, file_id: &str) -> Result<(), String> {

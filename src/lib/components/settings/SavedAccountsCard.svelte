@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
+  import SavedAccountAvatar from "../SavedAccountAvatar.svelte";
   import SettingsCard from "./SettingsCard.svelte";
   import * as api from "#lib/ts/api";
   import { forgetAccount, serverName, switchAccount } from "#lib/ts/account";
@@ -32,7 +33,7 @@
 <SettingsCard title="Other accounts">
   {#each others as account (account.key)}
     <div class="flex items-center gap-3 border-b border-[var(--color-line)] px-4 py-3 last:border-b-0">
-      <Icon icon="ph:user-circle" class="shrink-0 text-2xl text-[var(--color-ink-muted)]" />
+      <SavedAccountAvatar {account} sizeClass="h-9 w-9 text-sm" />
       <div class="min-w-0 flex-1 text-xs">
         <p class="truncate font-semibold">{account.username || account.email}</p>
         <p class="truncate text-[var(--color-ink-muted)]">{account.email} · {serverName(account.server_url)}</p>

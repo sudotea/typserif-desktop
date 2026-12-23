@@ -1,9 +1,7 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
   import { untrack } from "svelte";
-  import * as api from "#lib/ts/api";
   import ImageView from "./ImageView.svelte";
-  import PdfView from "./PdfView.svelte";
 
   interface Props {
     paths: string[];
@@ -62,11 +60,7 @@
 >
   <div class="card flex min-h-0 flex-1 flex-col overflow-hidden shadow-2xl">
     {#key path}
-      {#if api.isPdfPath(path)}
-        <PdfView {path} {actions} />
-      {:else}
-        <ImageView {path} {actions} />
-      {/if}
+      <ImageView {path} {actions} />
     {/key}
   </div>
 </div>

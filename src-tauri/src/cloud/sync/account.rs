@@ -25,6 +25,8 @@ struct ServerVersionInfo {
     features: Vec<String>,
 }
 
+pub const UNKNOWN_VERSION: &str = "unknown";
+
 #[derive(Serialize, Clone)]
 pub struct CompatibilityStatus {
     pub compatible: bool,
@@ -76,7 +78,7 @@ pub fn check_compatibility(server_url: &str) -> CompatibilityStatus {
         }
         Err(_) => CompatibilityStatus {
             compatible: false,
-            server_version: "unknown".to_string(),
+            server_version: UNKNOWN_VERSION.to_string(),
             desktop_version,
             min_server_version: MIN_SERVER_VERSION.to_string(),
             min_desktop_version: "unknown".to_string(),

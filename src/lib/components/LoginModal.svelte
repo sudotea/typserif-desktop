@@ -60,7 +60,7 @@
   }
 </script>
 
-<Modal title="Connect to Typserif" icon="ph:cloud" {onclose}>
+<Modal title="Connect to Typserif" icon="mdi:cloud" {onclose}>
   <form id="login-form" class="flex flex-col gap-4" onsubmit={submit}>
     <label class="flex flex-col gap-1 text-xs">
       <span class="font-medium text-[var(--color-ink-muted)]">Server</span>

@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::path::PathBuf;
 use tauri::State;
 
+use crate::cloud::mirror::extra_folders::uses_shortcut;
 use crate::db::Store;
 use crate::drive::workspace::project_file_path;
 
@@ -77,7 +78,11 @@ pub fn create_shortcut(store: &Store, path: String) -> Result<Shortcut, String> 
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_else(|| path.clone());
-    let id = format!("{:x}", chrono::Utc::now().timestamp_millis());
+    let mut stamp = chrono::Utc::now().timestamp_millis();
+    while store.shortcut(&format!("{stamp:x}"))?.is_some() {
+        stamp += 1;
+    }
+    let id = format!("{stamp:x}");
 
     store.add_shortcut(&id, &name, &path)?;
     Ok(Shortcut::new(id, name, path))
@@ -85,6 +90,11 @@ pub fn create_shortcut(store: &Store, path: String) -> Result<Shortcut, String> 
 
 #[tauri::command]
 pub fn remove_shortcut(store: State<'_, Store>, id: String) -> Result<(), String> {
+    let browse_path = format!("{SHORTCUT_PREFIX}{id}");
+    let extra_folders = store.settings()?.map(|settings| settings.mirror_extra_folders).unwrap_or_default();
+    if uses_shortcut(&extra_folders, &browse_path) {
+        return Err("This folder is kept in sync. Remove it from the sync folders in Settings, Account first".to_string());
+    }
     store.remove_shortcut(&id)?;
-    store.forget_folder_colors(&format!("{}{}", SHORTCUT_PREFIX, id))
+    store.forget_folder_colors(&browse_path)
 }

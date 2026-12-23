@@ -1,10 +1,16 @@
 pub mod cloud;
 mod discover;
+mod disk_moves;
+pub mod extra_folders;
+mod extra_space;
 mod folder_change;
 pub mod layout;
+mod local_tree;
+pub mod missing;
 mod pass;
 mod reconcile;
 pub mod records;
+mod renames;
 mod space;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,6 +23,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::db::Store;
 use crate::cloud::linked_sync::background::BackgroundSync;
 use crate::drive::workspace::{load_settings, save_settings};
+use extra_folders::ExtraFolder;
+use missing::MissingAnswer;
 use space::MirrorReport;
 
 const INTERVAL: Duration = Duration::from_secs(300);
@@ -32,6 +40,7 @@ pub struct MirrorState {
 #[derive(Serialize)]
 pub struct MirrorStatus {
     folder: Option<String>,
+    extra_folders: Vec<ExtraFolder>,
     running: bool,
     last_run_at: Option<String>,
     last_report: Option<MirrorReport>,
@@ -58,7 +67,8 @@ fn run_once(app: &AppHandle) -> Result<Option<MirrorReport>, String> {
     if state.running.swap(true, Ordering::SeqCst) {
         return Ok(None);
     }
-    let report = pass::run(app, &store, &settings.server_url, &token, &folder);
+    let extras = extra_folders::load(app, &store, &settings.mirror_extra_folders);
+    let report = pass::run(app, &store, &settings.server_url, &token, &folder, &extras);
     if let Ok(mut last) = state.last.lock() {
         *last = Some((chrono::Utc::now().to_rfc3339(), report.clone()));
     }
@@ -83,6 +93,7 @@ pub fn mirror_status(app: AppHandle, store: State<'_, Store>, state: State<'_, M
     let settings = load_settings(&app, &store)?;
     let last = state.last.lock().ok().and_then(|last| last.clone());
     Ok(MirrorStatus {
+        extra_folders: extra_folders::load(&app, &store, &settings.mirror_extra_folders),
         folder: settings.mirror_folder,
         running: state.running.load(Ordering::SeqCst),
         last_run_at: last.as_ref().map(|(at, _)| at.clone()),
@@ -90,14 +101,14 @@ pub fn mirror_status(app: AppHandle, store: State<'_, Store>, state: State<'_, M
     })
 }
 
-fn change_folder(app: &AppHandle, store: &Store, from: &str, to: &str) -> Result<(), String> {
+fn while_paused<T>(app: &AppHandle, change: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     let state = app.state::<MirrorState>();
     if state.running.swap(true, Ordering::SeqCst) {
         return Err("A sync is running. Try again when it finishes".to_string());
     }
-    let moved = folder_change::move_sync_folder(app, store, from, to);
+    let changed = change();
     state.running.store(false, Ordering::SeqCst);
-    moved
+    changed
 }
 
 #[tauri::command]
@@ -107,9 +118,12 @@ pub fn set_mirror_folder(app: AppHandle, store: State<'_, Store>, folder: Option
         Some(folder) => Some(checked_folder(&folder)?),
         None => None,
     };
+    if let Some(folder) = folder.as_deref() {
+        extra_folders::check_main_folder(&app, &store, folder, &settings.mirror_extra_folders)?;
+    }
     if let (Some(from), Some(to)) = (settings.mirror_folder.as_deref(), folder.as_deref()) {
         if from != to {
-            change_folder(&app, &store, from, to)?;
+            while_paused(&app, || folder_change::move_sync_folder(&app, &store, from, to))?;
         }
     }
     settings.mirror_folder = folder;
@@ -118,6 +132,22 @@ pub fn set_mirror_folder(app: AppHandle, store: State<'_, Store>, folder: Option
         app.state::<BackgroundSync>().set_enabled(&app, true);
     }
     save_settings(&store, &settings)
+}
+
+#[tauri::command(async)]
+pub fn add_extra_sync_folders(app: AppHandle, store: State<'_, Store>, folders: Vec<String>) -> Result<(), String> {
+    while_paused(&app, || folders.iter().try_for_each(|folder| extra_folders::add(&app, &store, folder)))
+}
+
+#[tauri::command(async)]
+pub fn remove_extra_sync_folder(app: AppHandle, store: State<'_, Store>, path: String) -> Result<(), String> {
+    while_paused(&app, || extra_folders::remove(&app, &store, &path))
+}
+
+#[tauri::command(async)]
+pub fn answer_missing_items(app: AppHandle, store: State<'_, Store>, state: State<'_, MirrorState>, answers: Vec<MissingAnswer>) -> Result<(), String> {
+    let asked = state.last.lock().ok().and_then(|last| last.clone()).map(|(_, report)| report.missing).unwrap_or_default();
+    while_paused(&app, || missing::apply_answers(&app, &store, &asked, &answers))
 }
 
 #[tauri::command(async)]

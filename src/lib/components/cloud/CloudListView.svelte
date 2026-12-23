@@ -2,21 +2,18 @@
   import Icon from "@iconify/svelte";
   import { fileIcon, formatShortDate, type CloudEntry } from "#lib/ts/cloud-entries";
   import { folderIconStyle } from "#lib/ts/folder-colors";
+  import type { ItemSelection } from "#lib/ts/selection/entry-selection.svelte";
+  import SelectCheckbox from "../drive/SelectCheckbox.svelte";
   import CloudSyncBadge from "./CloudSyncBadge.svelte";
 
   interface Props {
     entries: CloudEntry[];
     dropTarget: string | null;
-    canDrop: boolean;
+    selectionFor: (entry: CloudEntry) => ItemSelection | undefined;
     onmenu: (entry: CloudEntry, x: number, y: number) => void;
-    ondragstart: (event: DragEvent, entry: CloudEntry) => void;
-    ondragend: () => void;
-    ondragover: (event: DragEvent, folderId: string) => void;
-    ondragleave: (folderId: string) => void;
-    ondrop: (event: DragEvent, folderId: string) => void;
   }
 
-  let { entries, dropTarget, canDrop, onmenu, ondragstart, ondragend, ondragover, ondragleave, ondrop }: Props = $props();
+  let { entries, dropTarget, selectionFor, onmenu }: Props = $props();
 
   const kindIcons = {
     folder: { icon: "mdi:folder", color: "text-[var(--color-ink-subtle)]" },
@@ -53,22 +50,22 @@
   {#each entries as entry (entry.key)}
     {@const isFolder = entry.kind === "folder"}
     {@const style = kindIcons[entry.kind]}
+    {@const selection = selectionFor(entry)}
     <div
       role="row"
       tabindex="0"
-      draggable="true"
+      data-drive-item={entry.key}
+      data-drop-target={isFolder ? entry.id : undefined}
       class="group grid {columns} cursor-pointer items-center gap-3 border-b border-[var(--color-line)] px-4 py-2 text-sm transition-colors last:border-b-0
-        {dropTarget === entry.id && isFolder ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-surface-muted)]'}"
-      onclick={entry.open}
+        {(dropTarget === entry.id && isFolder) || selection?.selected ? 'bg-[var(--color-accent-soft)]' : 'hover:bg-[var(--color-surface-muted)]'}"
+      onclick={(event) => {
+        if (!selection?.click(event)) entry.open();
+      }}
       onkeydown={(event) => event.key === "Enter" && entry.open()}
       oncontextmenu={(event) => openMenuAtCursor(event, entry)}
-      ondragstart={(event) => ondragstart(event, entry)}
-      ondragend={ondragend}
-      ondragover={(event) => canDrop && isFolder && ondragover(event, entry.id)}
-      ondragleave={() => isFolder && ondragleave(entry.id)}
-      ondrop={(event) => canDrop && isFolder && ondrop(event, entry.id)}
     >
       <span role="cell" class="flex min-w-0 items-center gap-3">
+        {#if selection}<SelectCheckbox {selection} label={entry.name} />{/if}
         {#if isFolder}
           <Icon icon={style.icon} class="shrink-0 text-xl" style={folderIconStyle(entry.color)} />
         {:else}

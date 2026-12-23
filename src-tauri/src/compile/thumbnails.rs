@@ -1,5 +1,6 @@
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::Serialize;
+use std::io::Read;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 use tauri::AppHandle;
@@ -7,9 +8,11 @@ use tauri::AppHandle;
 use crate::drive::assets::is_image;
 use crate::compile::compiler;
 use crate::db::Store;
-use crate::drive::workspace::{read_target_files, resolve_target, workspace_path};
+use crate::drive::workspace::{is_markdown_file, read_target_files, resolve_target, workspace_path};
 
 const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+const MARKDOWN_PREVIEW_CHARACTERS: usize = 4000;
+const MARKDOWN_PREVIEW_BYTES: u64 = 16 * 1024;
 const MAX_VIEWER_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Serialize)]
@@ -137,10 +140,24 @@ fn drawing_thumbnail(full: &std::path::Path) -> Result<Thumbnail, String> {
     })
 }
 
+fn markdown_thumbnail(full: &Path) -> Result<Thumbnail, String> {
+    let mut start = Vec::new();
+    std::fs::File::open(full)
+        .and_then(|file| file.take(MARKDOWN_PREVIEW_BYTES).read_to_end(&mut start))
+        .map_err(|error| error.to_string())?;
+    Ok(Thumbnail {
+        kind: "markdown".to_string(),
+        data: String::from_utf8_lossy(&start).chars().take(MARKDOWN_PREVIEW_CHARACTERS).collect(),
+    })
+}
+
 pub fn thumbnail(app: &AppHandle, store: &Store, path: &str) -> Result<Thumbnail, String> {
     let full = workspace_path(app, store, path)?;
     if crate::drive::drawings::is_drawing_file(path) {
         return drawing_thumbnail(&full);
+    }
+    if is_markdown_file(path) && full.is_file() {
+        return markdown_thumbnail(&full);
     }
     let name = full
         .file_name()

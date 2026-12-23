@@ -6,6 +6,12 @@ export interface MenuAction {
   run: () => void;
 }
 
+export interface MenuGroup {
+  title?: string;
+  icon?: string;
+  actions: MenuAction[];
+}
+
 export interface CreateOption {
   label: string;
   description: string;

@@ -62,6 +62,13 @@ export const createDocument = (name: string) =>
     await openTarget(path);
   });
 
+export const createMarkdownFile = (name: string) =>
+  guard(async () => {
+    const path = await api.createDocumentEntry(app.currentDir, name, "markdown");
+    await refreshEntries();
+    await openTarget(path);
+  });
+
 export const renameEntry = (entry: BrowseEntry, name: string) =>
   guard(async () => {
     library.moved(entry.path, await api.renameEntry(entry.path, name));

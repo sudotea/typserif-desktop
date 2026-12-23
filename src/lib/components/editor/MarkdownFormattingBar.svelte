@@ -2,6 +2,7 @@
   import Icon from "@iconify/svelte";
   import type { EditorView } from "@codemirror/view";
   import { wrapSelection } from "#lib/ts/editor-actions";
+  import { insertDialogStore } from "#lib/ts/editor/insert-dialog";
   import { insertBlock, openFind, openReplace } from "#lib/ts/editor/insert";
   import {
     currentMarkdownHeading,
@@ -37,7 +38,7 @@
     [
       { icon: "ph:code-block", label: "Code block", run: insertCodeBlock },
       { icon: "ph:table", label: "Table", run: insertMarkdownTable },
-      { icon: "ph:image", label: "Image", run: wrap("![", "](image.png)", "description") },
+      { icon: "ph:image", label: "Image", run: () => insertDialogStore.set("image") },
       { icon: "ph:minus", label: "Horizontal line", run: (target) => insertBlock(target, "\n---\n") },
     ],
     [

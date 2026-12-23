@@ -34,7 +34,7 @@
   <SidebarItem
     label={star.name}
     icon={star.kind === "project" ? "ph:folder-star" : "ph:file-text"}
-    trailingIcon="ph:cloud"
+    trailingIcon="mdi:cloud"
     title={`${star.name} (cloud)`}
     {collapsed}
     onclick={() => openStar(star)}

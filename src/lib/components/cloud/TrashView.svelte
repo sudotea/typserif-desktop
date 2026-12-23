@@ -9,6 +9,7 @@
   import { app } from "#lib/ts/state.svelte";
   import { parseTimestamp } from "#lib/ts/view-filters";
   import ConfirmModal from "../ConfirmModal.svelte";
+  import TrashSpacePicker from "./TrashSpacePicker.svelte";
   import EmptyState from "../drive/EmptyState.svelte";
 
   const DAY_MS = 24 * 60 * 60 * 1000;
@@ -100,6 +101,8 @@
       <button class="btn btn-danger" disabled={busy} onclick={() => (confirmingEmpty = true)}>Empty trash</button>
     {/if}
   </header>
+
+  <TrashSpacePicker disabled={busy} />
 
   {#if problem}
     <p class="mb-4 text-sm text-[var(--color-danger)]">{problem}</p>

@@ -175,7 +175,7 @@ export const browseWorkspace = (path: string) =>
 export const createFolderEntry = (parent: string, name: string) =>
   invoke<string>("create_folder_entry", { parent, name });
 
-export const createDocumentEntry = (parent: string, name: string, language: DocumentLanguage) =>
+export const createDocumentEntry = (parent: string, name: string, language: DocumentLanguage | "markdown") =>
   invoke<string>("create_document_entry", { parent, name, language });
 
 export const createProjectEntry = (parent: string, name: string, language: DocumentLanguage) =>
@@ -267,6 +267,8 @@ export const liveClick = (seq: number, point: PagePoint, search?: ClickSearch) =
 export const liveMarks = (seq: number, file: string, marks: MarkRequest[]) =>
   invoke<MarkPosition[]>("live_marks", { seq, file, marks });
 
+export const savePdf = (destination: string, data: string) => invoke<void>("save_pdf", { destination, data });
+
 export const exportTarget = (
   path: string,
   format: string,
@@ -305,7 +307,7 @@ export const listResources = (path: string) =>
   invoke<Resource[]>("list_resources", { path });
 
 export interface Thumbnail {
-  kind: "svg" | "image";
+  kind: "svg" | "image" | "markdown";
   data: string;
 }
 
@@ -322,6 +324,11 @@ export interface ImageData {
   height: number | null;
 }
 
+export const listWorkspaceImages = () => invoke<{ name: string; path: string }[]>("list_workspace_images");
+
+export const copyImageToFolder = (path: string, folder: string) =>
+  invoke<string>("copy_image_to_folder", { path, folder });
+
 export const readImage = (path: string) =>
   invoke<ImageData>("read_image", { path });
 
@@ -333,15 +340,19 @@ export function isImagePath(path: string): boolean {
 }
 
 export function isPdfPath(path: string): boolean {
-  return path.toLowerCase().endsWith(".pdf");
+  return /\.(pdf|tys)$/i.test(path);
 }
 
-export function isViewablePath(path: string): boolean {
-  return isImagePath(path) || isPdfPath(path);
-}
+export const readFileBytes = async (path: string) =>
+  new Uint8Array(await invoke<ArrayBuffer>("read_file_bytes", { path }));
 
 export const readPdf = (path: string) =>
   invoke<ArrayBuffer>("read_pdf", { path });
+
+export const pdfVersion = (path: string) => invoke<string>("pdf_version", { path });
+
+export const replacePdf = (path: string, data: string, version: string) =>
+  invoke<string | null>("replace_pdf", { path, data, version });
 
 export const listFontFamilies = (path?: string) =>
   invoke<string[]>("list_font_families", { path: path ?? null });
@@ -479,6 +490,8 @@ export const cloudSavedAccounts = () => invoke<SavedAccount[]>("cloud_saved_acco
 export const cloudSwitchAccount = (key: string) => invoke<void>("cloud_switch_account", { key });
 export const cloudForgetAccount = (key: string) => invoke<void>("cloud_forget_account", { key });
 
+export const cloudSavedAccountAvatar = (key: string) => invoke<string | null>("cloud_saved_account_avatar", { key });
+
 export const cloudAccount = () => invoke<Account | null>("cloud_account");
 
 export const cloudWsStart = () => invoke<void>("cloud_ws_start");
@@ -584,14 +597,25 @@ export interface CloudFile {
 export const cloudListFiles = (folderId?: string | null) =>
   invoke<CloudFile[]>("cloud_list_files", { folderId: folderId ?? null });
 
+export const cloudImageData = (fileId: string) => invoke<string>("cloud_image_data", { fileId });
+
 export const cloudDownloadFile = (fileId: string) =>
   invoke<string>("cloud_download_file", { fileId });
+
+export const cloudReadFile = (fileId: string) =>
+  invoke<{ content: string; version: string }>("cloud_read_file", { fileId });
+
+export const cloudReplaceFile = (fileId: string, content: string, version: string) =>
+  invoke<string | null>("cloud_replace_file", { fileId, content, version });
 
 export const cloudDeleteFile = (fileId: string) =>
   invoke<void>("cloud_delete_file", { fileId });
 
 export const cloudUploadFile = (path: string, folderId?: string | null) =>
   invoke<CloudFile>("cloud_upload_file", { path, folderId: folderId ?? null });
+
+export const cloudUploadSource = (path: string, folderId: string | null) =>
+  invoke<void>("cloud_upload_source", { path, folderId });
 
 export const cloudRenameFile = (fileId: string, name: string) =>
   invoke<CloudFile>("cloud_rename_file", { fileId, name });

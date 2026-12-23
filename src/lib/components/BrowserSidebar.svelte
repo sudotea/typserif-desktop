@@ -97,7 +97,7 @@
       </div>
     {/if}
 
-    {#if library.recent.length > 0 && !collapsed}
+    {#if library.showRecent && library.recent.length > 0 && !collapsed}
       <div class="space-y-px">
         {@render groupLabel("Recent")}
         <SidebarLibrary items={library.recent} {collapsed} />
@@ -107,7 +107,7 @@
     {#if app.account}
       <div class="space-y-px">
         {@render groupLabel("Cloud")}
-        <SidebarItem label="Home" icon="ph:cloud" {collapsed} active={inPersonalCloud && app.cloudFolder !== "shared"} onclick={() => openCloudSpace(null)} />
+        <SidebarItem label="Home" icon="mdi:cloud" {collapsed} active={inPersonalCloud && app.cloudFolder !== "shared"} onclick={() => openCloudSpace(null)} />
         <SidebarItem label="Shared" icon="ph:users-three" {collapsed} active={inPersonalCloud && app.cloudFolder === "shared"} onclick={() => openCloudSpace(null, "shared")} />
         <SidebarItem label="Trash" icon="ph:trash" {collapsed} active={app.scope === "trash"} onclick={() => (app.scope = "trash")} />
       </div>

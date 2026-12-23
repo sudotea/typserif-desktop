@@ -105,7 +105,7 @@
     if (node.name.endsWith(".tex")) return "ph:function";
     if (node.name.endsWith(".toml")) return "ph:gear-six";
     if (node.file?.is_text) return "ph:file";
-    if (node.name.toLowerCase().endsWith(".pdf")) return "ph:file-pdf";
+    if (/\.(pdf|tys)$/i.test(node.name)) return "ph:file-pdf";
     return "ph:image";
   }
 

@@ -1,16 +1,13 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use super::cloud::CloudItem;
-use super::layout::{item_name, parent_of, safe_name, DRAWING_EXTENSION, SHARED_FOLDER, TEAMS_FOLDER, TRASH_FOLDER};
+use super::layout::{item_name, parent_of, safe_name, DRAWING_EXTENSION};
 use super::records::{Kind, Record};
 use super::space::SpaceSync;
 use crate::cloud::links::{document_file_name, write_linked_document};
 use crate::join_path;
 use crate::compile::latex;
 use crate::cloud::sync::{self, LocalDeletions};
-use crate::drive::workspace::{is_document_file, is_project_dir};
-
-const RESERVED_AT_ROOT: [&str; 3] = [TEAMS_FOLDER, SHARED_FOLDER, TRASH_FOLDER];
 
 impl SpaceSync<'_> {
     pub fn discover(&mut self) {
@@ -23,6 +20,16 @@ impl SpaceSync<'_> {
         if self.writable && !self.shared {
             let base = self.layout.base.clone();
             self.upload_folder(&base, None);
+            self.upload_extra_folders();
+        }
+    }
+
+    fn upload_extra_folders(&mut self) {
+        for extra in self.extras.clone() {
+            match self.ensure_cloud_folder(&extra.path) {
+                Ok(folder_id) => self.upload_folder(&extra.path, folder_id),
+                Err(error) => self.problem(&extra.path, error),
+            }
         }
     }
 
@@ -34,7 +41,7 @@ impl SpaceSync<'_> {
     }
 
     fn inside_base(&self, path: &str) -> bool {
-        path.starts_with(&format!("{}/", self.layout.base))
+        path.starts_with(&format!("{}/", self.layout.base)) || self.is_in_extra(path)
     }
 
     fn has_record(&self, kind: Kind, id: &str) -> bool {
@@ -47,7 +54,7 @@ impl SpaceSync<'_> {
             if self.has_record(item.kind, &item.id) {
                 continue;
             }
-            if let Some(path) = linked.get(&item.id).filter(|path| self.inside_base(path)) {
+            if let Some(path) = linked.get(&item.id).filter(|path| self.inside_base(path) && self.layout.exists(path)) {
                 self.remember(Record::new(item.kind, &item.id, path, &item.name, item.folder_id.as_deref()));
             }
         }
@@ -135,6 +142,7 @@ impl SpaceSync<'_> {
         if item.kind == Kind::Drawing {
             record.cloud_updated_at = Some(item.updated_at.clone());
             record.local_modified = self.layout.modified(&path);
+            record.content_hash = self.layout.content_hash(&path);
         }
         Ok(record)
     }
@@ -147,10 +155,16 @@ impl SpaceSync<'_> {
         if let Some(id) = self.layout.folder_id_for(&folder_paths, local_path) {
             return Ok(Some(id));
         }
+        if self.is_extra_root(local_path) {
+            return self.connect_extra_folder(local_path).map(Some);
+        }
         let parent_id = self.ensure_cloud_folder(&parent_of(local_path))?;
         let name = item_name(Kind::Folder, local_path);
         let existing = self.snapshot.folders.iter().find(|folder| folder.parent_id == parent_id && safe_name(&folder.name) == name).cloned();
         let folder = match existing {
+            Some(folder) if self.records.iter().any(|record| record.cloud_id == folder.id && self.is_extra_root(&record.path)) => {
+                return Err(format!("'{name}' is already the name of another folder kept in sync. Rename one of them"));
+            }
             Some(folder) => folder,
             None => {
                 let created = sync::create_folder(self.cloud.server_url, self.cloud.token, &name, parent_id.as_deref())?;
@@ -168,34 +182,34 @@ impl SpaceSync<'_> {
         let Ok(entries) = std::fs::read_dir(&full) else { return };
         let mut entries: Vec<_> = entries.filter_map(|entry| entry.ok()).collect();
         entries.sort_by_key(|entry| entry.file_name());
-        let at_base = relative == self.layout.base;
-        let skipped: HashSet<&str> = if at_base && self.key == "personal" { RESERVED_AT_ROOT.into_iter().collect() } else { HashSet::new() };
         for entry in entries {
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') || skipped.contains(name.as_str()) {
+            if self.is_skipped(relative, &name) {
                 continue;
             }
             let path = join_path(relative, &name);
-            let entry_path = entry.path();
-            if entry_path.is_dir() && !(is_project_dir(&entry_path) || self.layout.store.has_project(&path).unwrap_or(false)) {
+            let Some(kind) = self.local_kind(&path, &entry.path()) else { continue };
+            if kind == Kind::Folder {
+                if self.is_in_extra(&path) && !self.holds_items_on_disk(&path) {
+                    continue;
+                }
+                if self.waits_for_answer(kind, &path) {
+                    self.report.waiting += 1;
+                    continue;
+                }
                 match self.ensure_cloud_folder(&path) {
                     Ok(child_id) => self.upload_folder(&path, child_id),
                     Err(error) => self.problem(&path, error),
                 }
                 continue;
             }
-            if self.is_recorded(&path) || self.layout.store.linked_to_any_account(&path).unwrap_or(true) {
+            if !self.is_new(&path) || !self.snapshot.is_complete_for(kind) {
                 continue;
             }
-            let kind = if entry_path.is_dir() {
-                Kind::Project
-            } else if is_document_file(&name) {
-                Kind::Document
-            } else if name.to_lowercase().ends_with(DRAWING_EXTENSION) && self.features.drawings {
-                Kind::Drawing
-            } else {
+            if self.waits_for_answer(kind, &path) {
+                self.report.waiting += 1;
                 continue;
-            };
+            }
             match self.upload_item(kind, &path, folder_id.as_deref()) {
                 Ok(record) => {
                     self.report.uploaded += 1;
@@ -239,6 +253,7 @@ impl SpaceSync<'_> {
         let mut record = Record::new(kind, &cloud_id, path, &name, folder_id);
         if kind == Kind::Drawing {
             record.local_modified = self.layout.modified(path);
+            record.content_hash = self.layout.content_hash(path);
         }
         Ok(record)
     }

@@ -5,7 +5,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::db::Store;
 use crate::drive::shortcuts::{create_shortcut, SHORTCUT_PREFIX};
-use crate::drive::workspace::{is_document_file, is_project_dir, workspace_root};
+use crate::drive::viewer::is_share_file;
+use crate::drive::workspace::{is_document_file, is_markdown_file, is_project_dir, workspace_root};
 
 const REQUESTED_EVENT: &str = "opened-files://requested";
 
@@ -51,7 +52,10 @@ pub fn request(app: &AppHandle, files: Vec<PathBuf>) {
     let Some(store) = app.try_state::<Store>() else { return };
     let targets: Vec<String> = files
         .iter()
-        .filter(|file| is_document_file(&file.to_string_lossy()))
+        .filter(|file| {
+            let name = file.to_string_lossy();
+            is_document_file(&name) || is_markdown_file(&name) || is_share_file(&name)
+        })
         .filter_map(|file| target_path(app, &store, file).ok())
         .collect();
     if targets.is_empty() {

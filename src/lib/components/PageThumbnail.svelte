@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
+  import MarkdownThumbnail from "./markdown/MarkdownThumbnail.svelte";
   import { pagePicture } from "#lib/ts/thumbnail-image";
 
   interface Props {
@@ -31,21 +32,24 @@
     };
   });
 
-  const source = $derived(thumbnail?.kind === "svg" ? pageSource : (thumbnail?.data ?? null));
+  const markdown = $derived(thumbnail?.kind === "markdown" ? thumbnail.data : "");
+  const source = $derived(thumbnail?.kind === "svg" ? pageSource : thumbnail?.kind === "image" ? thumbnail.data : null);
 </script>
 
 <div
-  class="pointer-events-none relative flex h-40 w-full items-center justify-center overflow-hidden border-b border-[var(--color-line)] bg-[var(--color-surface-muted)]"
+  class="pointer-events-none relative flex min-h-40 w-full flex-grow items-center justify-center overflow-hidden border-b border-[var(--color-line)] bg-[var(--color-surface-muted)]"
 >
-  {#if thumbnail?.kind === "svg" && source}
-    <div class="flex h-full w-full items-start justify-center bg-white">
+  {#if markdown.trim()}
+    <MarkdownThumbnail content={markdown} />
+  {:else if thumbnail?.kind === "svg" && source}
+    <div class="absolute inset-0 flex items-start justify-center bg-white">
       <img src={source} alt={name} class="h-auto w-full" draggable="false" decoding="async" />
     </div>
   {:else if source}
     <img
       src={source}
       alt={name}
-      class="h-full w-full object-cover"
+      class="absolute inset-0 h-full w-full object-cover"
       draggable="false" decoding="async"
     />
   {:else}

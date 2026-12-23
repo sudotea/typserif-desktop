@@ -18,11 +18,36 @@ pub struct CloudItem {
 pub struct Snapshot {
     pub folders: Vec<CloudFolder>,
     pub items: Vec<CloudItem>,
+    pub drawings_error: Option<String>,
 }
 
 impl Snapshot {
     pub fn find(&self, kind: Kind, id: &str) -> Option<&CloudItem> {
         self.items.iter().find(|item| item.kind == kind && item.id == id)
+    }
+
+    pub fn is_complete_for(&self, kind: Kind) -> bool {
+        kind != Kind::Drawing || self.drawings_error.is_none()
+    }
+
+    fn add_drawings(&mut self, listed: Result<Vec<DrawingSummary>, String>) {
+        match listed {
+            Ok(drawings) => self.items.extend(drawings.into_iter().map(|drawing| CloudItem {
+                kind: Kind::Drawing,
+                id: drawing.id,
+                name: drawing.title,
+                folder_id: drawing.folder_id,
+                updated_at: drawing.updated_at,
+            })),
+            Err(error) => self.drawings_error = Some(error),
+        }
+    }
+
+    pub fn remove(&mut self, kind: Kind, id: &str) {
+        match kind {
+            Kind::Folder => self.folders.retain(|folder| folder.id != id),
+            _ => self.items.retain(|item| !(item.kind == kind && item.id == id)),
+        }
     }
 
     pub fn folder(&self, id: &str) -> Option<&CloudFolder> {
@@ -55,24 +80,24 @@ impl Connection<'_> {
     pub fn owned_snapshot(&self) -> Result<Snapshot, String> {
         let folders = sync::list_folders(self.server_url, self.token)?;
         let folder_ids: Vec<Option<String>> = std::iter::once(None).chain(folders.iter().map(|folder| Some(folder.id.clone()))).collect();
-        let mut items = Vec::new();
+        let mut snapshot = Snapshot { folders, items: Vec::new(), drawings_error: None };
         for folder_id in &folder_ids {
             for document in sync::list_documents(self.server_url, self.token, folder_id.as_deref())? {
                 if document.role == "owner" {
-                    items.push(CloudItem { kind: Kind::Document, id: document.id, name: document.title, folder_id: document.folder_id, updated_at: document.updated_at });
+                    snapshot.items.push(CloudItem { kind: Kind::Document, id: document.id, name: document.title, folder_id: document.folder_id, updated_at: document.updated_at });
                 }
             }
-            let query = folder_id.as_ref().map(|id| format!("?folder_id={id}")).unwrap_or_default();
-            for drawing in self.drawings(&query).unwrap_or_default() {
-                items.push(CloudItem { kind: Kind::Drawing, id: drawing.id, name: drawing.title, folder_id: drawing.folder_id, updated_at: drawing.updated_at });
+            if snapshot.drawings_error.is_none() {
+                let query = folder_id.as_ref().map(|id| format!("?folder_id={id}")).unwrap_or_default();
+                snapshot.add_drawings(self.drawings(&query));
             }
         }
         for project in sync::list_cloud_projects(self.server_url, self.token)? {
             if project.role == "owner" {
-                items.push(CloudItem { kind: Kind::Project, id: project.id, name: project.name, folder_id: project.folder_id, updated_at: project.updated_at });
+                snapshot.items.push(CloudItem { kind: Kind::Project, id: project.id, name: project.name, folder_id: project.folder_id, updated_at: project.updated_at });
             }
         }
-        Ok(Snapshot { folders, items })
+        Ok(snapshot)
     }
 
     pub fn shared_snapshot(&self) -> Result<Snapshot, String> {
@@ -88,10 +113,10 @@ impl Connection<'_> {
                 .into_iter()
                 .map(|project| CloudItem { kind: Kind::Project, id: project.id, name: project.name, folder_id: None, updated_at: project.updated_at }),
         );
-        for drawing in self.drawings("?shared=true").unwrap_or_default() {
-            items.push(CloudItem { kind: Kind::Drawing, id: drawing.id, name: drawing.title, folder_id: None, updated_at: drawing.updated_at });
-        }
-        Ok(Snapshot { folders: Vec::new(), items })
+        let mut snapshot = Snapshot { folders: Vec::new(), items, drawings_error: None };
+        let drawings = self.drawings("?shared=true");
+        snapshot.add_drawings(drawings.map(|drawings| drawings.into_iter().map(|drawing| DrawingSummary { folder_id: None, ..drawing }).collect()));
+        Ok(snapshot)
     }
 
     pub fn relocate(&self, kind: Kind, id: &str, folder_id: Option<&str>, name: &str) -> Result<(), String> {
@@ -141,5 +166,29 @@ impl Connection<'_> {
 
     pub fn create_drawing(&self, title: &str, folder_id: Option<&str>) -> Result<String, String> {
         sync::create_document(self.server_url, self.token, title, "", folder_id, "drawing").map(|document| document.id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn snapshot() -> Snapshot {
+        Snapshot { folders: Vec::new(), items: Vec::new(), drawings_error: None }
+    }
+
+    #[test]
+    fn a_failed_drawings_request_is_not_an_empty_list() {
+        let mut failed = snapshot();
+        failed.add_drawings(Err("timed out".to_string()));
+        assert!(!failed.is_complete_for(Kind::Drawing));
+        assert!(failed.is_complete_for(Kind::Document));
+    }
+
+    #[test]
+    fn an_empty_drawings_list_is_complete() {
+        let mut empty = snapshot();
+        empty.add_drawings(Ok(Vec::new()));
+        assert!(empty.is_complete_for(Kind::Drawing));
     }
 }

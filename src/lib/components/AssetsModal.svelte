@@ -3,6 +3,7 @@
   import Modal from "./Modal.svelte";
   import * as api from "#lib/ts/api";
   import type { Resource } from "#lib/ts/api";
+  import { formatSize } from "#lib/ts/file-size";
   import { pickFiles } from "#lib/ts/import";
   import { app } from "#lib/ts/state.svelte";
 
@@ -124,12 +125,6 @@
     await navigator.clipboard.writeText(value);
     copied = value;
     setTimeout(() => (copied = null), 1200);
-  }
-
-  function formatSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   }
 
   const iconFor: Record<string, string> = {

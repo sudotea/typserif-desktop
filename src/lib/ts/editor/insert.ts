@@ -10,6 +10,14 @@ export function insertBlock(view: EditorView, block: string) {
   insertText(view, `${needsLeadingBreak ? "\n" : ""}${block}\n`);
 }
 
+export function relativePathTo(fromFile: string, path: string) {
+  const from = fromFile.split("/").slice(0, -1);
+  const to = path.split("/");
+  let shared = 0;
+  while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared += 1;
+  return [...from.slice(shared).map(() => ".."), ...to.slice(shared)].join("/");
+}
+
 export function setHeadingLevel(view: EditorView, level: number) {
   const lines = new Map<number, { from: number; text: string }>();
   for (const range of view.state.selection.ranges) {

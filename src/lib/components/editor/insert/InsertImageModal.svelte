@@ -3,52 +3,66 @@
   import Icon from "@iconify/svelte";
   import Modal from "#lib/components/Modal.svelte";
   import { focusOnMount } from "#lib/ts/focus-on-mount";
-  import { typstFigure } from "#lib/ts/editor/captions";
+  import type { ImageSource, PickableImage } from "#lib/ts/editor/image-sources";
   import * as api from "#lib/ts/api";
-  import type { Resource } from "#lib/ts/api";
 
-  let { targetPath, onInsert, onClose }: {
-    targetPath: string;
+  let { source, onInsert, onClose }: {
+    source: ImageSource;
     onInsert: (code: string) => void;
     onClose: () => void;
   } = $props();
 
-  let images = $state<Resource[]>([]);
+  const MAX_SHOWN = 120;
+
+  let images = $state.raw<PickableImage[]>([]);
   let previews = $state<Record<string, string>>({});
   let loading = $state(true);
-  let loadError = $state("");
+  let inserting = $state(false);
+  let problem = $state("");
   let searchQuery = $state("");
   let width = $state("100%");
   let caption = $state("");
+  const requested = new Set<string>();
 
-  let visibleImages = $derived(
-    images.filter((image) => image.reference.toLowerCase().includes(searchQuery.trim().toLowerCase())),
+  let matchingImages = $derived(
+    images.filter((image) => image.location.toLowerCase().includes(searchQuery.trim().toLowerCase())),
   );
+  let visibleImages = $derived(matchingImages.slice(0, MAX_SHOWN));
 
-  function insert(image: Resource) {
-    const widthArgument = width.trim() ? `, width: ${width.trim()}` : "";
-    const code = `#image("${image.reference}"${widthArgument})`;
-    onInsert(caption.trim() ? typstFigure(code, caption.trim()) : code);
+  async function insert(chooseReferences: () => Promise<string[]>) {
+    if (inserting) return;
+    inserting = true;
+    problem = "";
+    try {
+      const references = await chooseReferences();
+      if (references.length > 0) onInsert(references.map((reference) => source.build(reference, width.trim(), caption.trim())).join("\n\n"));
+    } catch (error) {
+      problem = api.errorMessage(error);
+    }
+    inserting = false;
   }
 
-  async function loadPreviews() {
-    for (const image of images) {
-      try {
-        const result = await api.thumbnail(image.path);
-        if (result.kind === "image") previews[image.path] = result.data;
-      } catch {
-        continue;
-      }
+  async function loadPreviews(shown: PickableImage[], isCurrent: () => boolean) {
+    for (const { path } of shown) {
+      if (!isCurrent()) return;
+      if (requested.has(path)) continue;
+      requested.add(path);
+      const result = await api.thumbnail(path).catch(() => null);
+      if (result?.kind === "image") previews[path] = result.data;
     }
   }
 
+  $effect(() => {
+    let current = true;
+    void loadPreviews(visibleImages, () => current);
+    return () => (current = false);
+  });
+
   onMount(async () => {
     try {
-      const resources = await api.listResources(targetPath);
-      images = resources.filter((resource) => resource.kind === "image");
-      loadPreviews();
+      images = await source.load();
     } catch (error) {
-      loadError = api.errorMessage(error);
+      problem = api.errorMessage(error);
     }
     loading = false;
   });
@@ -62,36 +76,47 @@
         <input
           type="search"
           bind:value={searchQuery}
-          placeholder="Search images in this project and your shared assets"
+          placeholder={source.isMarkdown ? "Search images in your workspace" : "Search images in this project and your shared assets"}
           use:focusOnMount
           class="field pl-9"
         />
       </div>
-      <label class="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
-        Width
-        <input
-          bind:value={width}
-          placeholder="auto"
-          class="field w-20 px-2"
-        />
-      </label>
+      {#if !source.isMarkdown}
+        <label class="flex items-center gap-2 text-xs text-[var(--color-ink-muted)]">
+          Width
+          <input
+            bind:value={width}
+            placeholder="auto"
+            class="field w-20 px-2"
+          />
+        </label>
+      {/if}
+      {#if source.addFromDevice}
+        <button type="button" class="btn btn-secondary shrink-0" disabled={inserting} onclick={() => source.addFromDevice && insert(source.addFromDevice)}>
+          <Icon icon="ph:upload-simple" />
+          From this device
+        </button>
+      {/if}
     </div>
-    <input bind:value={caption} placeholder="Caption (optional)" aria-label="Caption" class="field" />
+    <input bind:value={caption} placeholder={source.isMarkdown ? "Description (optional)" : "Caption (optional)"} aria-label={source.isMarkdown ? "Description" : "Caption"} class="field" />
+
+    {#if problem}
+      <p role="alert" class="text-sm text-[var(--color-danger)]">{problem}</p>
+    {/if}
 
     {#if loading}
       <p class="flex items-center gap-2 text-sm text-[var(--color-ink-muted)]"><Icon icon="ph:circle-notch" class="animate-spin" /> Loading images...</p>
-    {:else if loadError}
-      <p class="text-sm text-[var(--color-danger)]">{loadError}</p>
     {:else if visibleImages.length === 0}
       <p class="py-6 text-center text-sm text-[var(--color-ink-muted)]">
-        {images.length === 0 ? "No images yet. Add some from Images and fonts." : "No images match your search."}
+        {images.length === 0 ? source.isMarkdown ? "No images in your workspace yet." : "No images yet. Add some from Images and fonts." : "No images match your search."}
       </p>
     {:else}
       <div class="scroll-thin grid max-h-96 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-4">
         {#each visibleImages as image (image.path)}
           <button
             type="button"
-            onclick={() => insert(image)}
+            disabled={inserting}
+            onclick={() => insert(async () => [await image.choose()])}
             class="flex flex-col overflow-hidden rounded-md border border-[var(--color-line)] text-left transition hover:border-[var(--color-accent)]"
           >
             <div class="flex aspect-square items-center justify-center bg-[var(--color-surface-muted)]">
@@ -102,12 +127,15 @@
               {/if}
             </div>
             <div class="px-2 py-1.5">
-              <p class="truncate text-xs font-medium" title={image.reference}>{image.name}</p>
-              <p class="text-[10px] text-[var(--color-ink-muted)]">{image.scope === "project" ? "Project" : "Shared assets"}</p>
+              <p class="truncate text-xs font-medium" title={image.location}>{image.name}</p>
+              <p class="text-[10px] text-[var(--color-ink-muted)]">{image.section}</p>
             </div>
           </button>
         {/each}
       </div>
+      {#if matchingImages.length > MAX_SHOWN}
+        <p class="text-xs text-[var(--color-ink-muted)]">Showing {MAX_SHOWN} of {matchingImages.length} images. Search to find others.</p>
+      {/if}
     {/if}
   </div>
 </Modal>

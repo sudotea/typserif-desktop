@@ -3,21 +3,18 @@
   import TagChips from "./TagChips.svelte";
   import type { CloudEntry } from "#lib/ts/cloud-entries";
   import { folderIconStyle, folderTileStyle } from "#lib/ts/folder-colors";
+  import type { ItemSelection } from "#lib/ts/selection/entry-selection.svelte";
+  import SelectCheckbox from "../drive/SelectCheckbox.svelte";
   import CloudSyncBadge from "./CloudSyncBadge.svelte";
 
   interface Props {
     entry: CloudEntry;
     dropActive: boolean;
-    canDrop: boolean;
+    selection?: ItemSelection;
     onmenu: (entry: CloudEntry, x: number, y: number) => void;
-    ondragstart: (event: DragEvent, entry: CloudEntry) => void;
-    ondragend: () => void;
-    ondragover: (event: DragEvent, folderId: string) => void;
-    ondragleave: (folderId: string) => void;
-    ondrop: (event: DragEvent, folderId: string) => void;
   }
 
-  let { entry, dropActive, canDrop, onmenu, ondragstart, ondragend, ondragover, ondragleave, ondrop }: Props = $props();
+  let { entry, dropActive, selection, onmenu }: Props = $props();
 
   const isFolder = $derived(entry.kind === "folder");
 
@@ -37,20 +34,20 @@
 <div
   class="drive-card group flex flex-row items-center p-3
     {entry.syncState === 'pending' ? 'border-[var(--color-accent)]/50' : ''}
-    {dropActive ? 'drive-card-target' : ''}"
+    {dropActive ? 'drive-card-target' : ''}
+    {selection?.selected ? 'ring-2 ring-[var(--color-accent)]' : ''}"
   role="button"
   tabindex="0"
   title={entry.name}
-  draggable="true"
-  onclick={entry.open}
+  data-drive-item={entry.key}
+  data-drop-target={isFolder ? entry.id : undefined}
+  onclick={(event) => {
+    if (!selection?.click(event)) entry.open();
+  }}
   onkeydown={(event) => event.key === "Enter" && entry.open()}
   oncontextmenu={openMenuAtCursor}
-  ondragstart={(event) => ondragstart(event, entry)}
-  ondragend={ondragend}
-  ondragover={(event) => canDrop && isFolder && ondragover(event, entry.id)}
-  ondragleave={() => isFolder && ondragleave(entry.id)}
-  ondrop={(event) => canDrop && isFolder && ondrop(event, entry.id)}
 >
+  {#if selection}<SelectCheckbox {selection} label={entry.name} class="mr-2" />{/if}
   {#if isFolder}
     <div
       class="pointer-events-none mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-md"
@@ -65,7 +62,7 @@
   {/if}
   <div class="pointer-events-none min-w-0 flex-1 pr-8">
     <p class="truncate text-sm font-medium text-[var(--color-ink)]">{entry.name}</p>
-    <TagChips kind={entry.kind === "drawing" ? "document" : entry.kind} id={entry.id} compact />
+    <TagChips kind={entry.kind === "drawing" ? "document" : entry.kind} id={entry.id} />
     <div class="mt-0.5 flex items-center gap-1.5">
       <p class="truncate text-xs text-[var(--color-ink-muted)]">{entry.detail}</p>
       <CloudSyncBadge syncState={entry.syncState} />

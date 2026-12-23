@@ -11,7 +11,7 @@ function spaceKey() {
   return app.cloudSpace ?? "personal";
 }
 
-async function trashKeepsItems() {
+export async function trashKeepsItems() {
   const key = spaceKey();
   if (!retentionBySpace.has(key)) {
     const days = await api.cloudTrash().then((listing) => listing.retention_days, () => 0);
@@ -27,19 +27,23 @@ function itemName(kind: DeletableKind, id: string) {
   return [...app.cloudDocuments, ...app.cloudDrawings].find((document) => document.id === id)?.title;
 }
 
-function deleteNow(kind: DeletableKind, id: string) {
+export function deleteNow(kind: DeletableKind, id: string) {
   if (kind === "project") return api.cloudDeleteProject(id);
   if (kind === "folder") return api.cloudDeleteFolder(id);
   if (kind === "file") return api.cloudDeleteFile(id);
   return api.cloudDeleteDocument(id);
 }
 
-async function restore(kind: DeletableKind, id: string) {
+export async function restoreItems(items: { kind: DeletableKind; id: string }[]) {
   const listing = await api.cloudTrash();
-  const entry = listing.items.find((item) => item.kind === kind && item.item_id === id);
-  if (!entry) throw new Error("It is no longer in the trash.");
-  await api.cloudRestoreTrashEntry(entry.id);
+  let missing = 0;
+  for (const { kind, id } of items) {
+    const entry = listing.items.find((item) => item.kind === kind && item.item_id === id);
+    if (entry) await api.cloudRestoreTrashEntry(entry.id);
+    else missing += 1;
+  }
   await refreshCloud();
+  if (missing > 0) throw new Error(items.length === 1 ? "It is no longer in the trash." : `${missing} of ${items.length} items are no longer in the trash.`);
 }
 
 export async function requestCloudDelete(kind: DeletableKind, id: string, confirmDialog: Dialog) {
@@ -51,7 +55,7 @@ export async function requestCloudDelete(kind: DeletableKind, id: string, confir
   try {
     await deleteNow(kind, id);
     await refreshCloud();
-    showToast({ message: `'${name}' moved to the trash`, actionLabel: "Undo", action: () => restore(kind, id) });
+    showToast({ message: `'${name}' moved to the trash`, actionLabel: "Undo", action: () => restoreItems([{ kind, id }]) });
   } catch (error) {
     setError(error);
   }

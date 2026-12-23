@@ -87,7 +87,7 @@ pub fn rename_target_entry(
     Ok(meta.entrypoint)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn delete_target_entries(
     app: AppHandle,
     store: State<'_, Store>,

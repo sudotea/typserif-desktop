@@ -7,12 +7,12 @@ use std::time::SystemTime;
 use tauri::{AppHandle, Manager};
 
 use crate::db::Store;
-use walkdir::WalkDir;
+use walkdir::{DirEntry, WalkDir};
 
 pub const PROJECT_META_FILE: &str = ".typst-desktop.json";
 
-const TEXT_EXTENSIONS: [&str; 11] = [
-    "typ", "tex", "toml", "bib", "csl", "yml", "yaml", "json", "md", "txt", "csv",
+const TEXT_EXTENSIONS: [&str; 12] = [
+    "typ", "tex", "toml", "bib", "csl", "yml", "yaml", "json", "md", "markdown", "txt", "csv",
 ];
 
 pub fn is_text_file(path: &str) -> bool {
@@ -79,6 +79,8 @@ pub struct Settings {
     pub saved_accounts: Vec<crate::accounts::saved::SavedAccount>,
     #[serde(default)]
     pub mirror_folder: Option<String>,
+    #[serde(default)]
+    pub mirror_extra_folders: Vec<String>,
     #[serde(default = "turned_on")]
     pub quick_capture: bool,
     #[serde(default = "turned_on")]
@@ -110,6 +112,7 @@ impl Settings {
             minimize_on_close: false,
             saved_accounts: Vec::new(),
             mirror_folder: None,
+            mirror_extra_folders: Vec::new(),
             quick_capture: true,
             check_for_updates: true,
             restarted_by_update: false,
@@ -187,6 +190,11 @@ pub fn is_document_file(path: &str) -> bool {
     lower.ends_with(".typ") || lower.ends_with(".tex")
 }
 
+pub fn is_markdown_file(path: &str) -> bool {
+    let lower = path.to_lowercase();
+    lower.ends_with(".md") || lower.ends_with(".markdown")
+}
+
 #[derive(Serialize)]
 pub struct BrowseEntry {
     pub name: String,
@@ -206,17 +214,15 @@ fn modified_time(path: &Path) -> Option<chrono::DateTime<chrono::Utc>> {
     Some(std::fs::metadata(path).ok()?.modified().ok()?.into())
 }
 
+fn is_hidden(entry: &DirEntry) -> bool {
+    entry.depth() > 0 && entry.file_name().to_string_lossy().starts_with('.')
+}
+
 fn newest_change(dir: &Path) -> Option<chrono::DateTime<chrono::Utc>> {
     let mut newest: Option<chrono::DateTime<chrono::Utc>> = None;
 
-    for entry in WalkDir::new(dir).into_iter().filter_map(|e| e.ok()) {
+    for entry in WalkDir::new(dir).into_iter().filter_entry(|entry| !is_hidden(entry)).filter_map(|e| e.ok()) {
         if !entry.file_type().is_file() {
-            continue;
-        }
-        let Some(relative) = relative_path(dir, entry.path()) else {
-            continue;
-        };
-        if relative.split('/').any(|segment| segment.starts_with('.')) {
             continue;
         }
         if let Some(time) = entry.metadata().ok().and_then(|m| m.modified().ok()) {
@@ -330,12 +336,10 @@ pub fn browse(app: &AppHandle, store: &Store, relative: &str) -> Result<Vec<Brow
             } else {
                 "file"
             };
-            let link = store.document_link(&path)?;
+            let link = store.document_synced_at(&path)?;
             let sync_state = link
                 .as_ref()
-                .and_then(|link| {
-                    sync_state_for(modified_time(&full), link.synced_at.as_deref())
-                });
+                .and_then(|synced_at| sync_state_for(modified_time(&full), synced_at.as_deref()));
 
             entries.push(BrowseEntry {
                 name,
@@ -344,9 +348,9 @@ pub fn browse(app: &AppHandle, store: &Store, relative: &str) -> Result<Vec<Brow
                 size: std::fs::metadata(&full).map(|m| m.len()).unwrap_or(0),
                 modified: modified_at(&full),
                 cloud_project_id: None,
-                last_synced_at: link.as_ref().and_then(|link| link.synced_at.clone()),
-                child_count: 0,
                 cloud_linked: link.is_some(),
+                last_synced_at: link.flatten(),
+                child_count: 0,
                 sync_state,
                 color: None,
             });
@@ -373,6 +377,7 @@ pub struct Target {
     pub root: PathBuf,
     pub entrypoint: String,
     pub standalone: bool,
+    pub cloud_document_id: Option<String>,
 }
 
 pub fn resolve_target(app: &AppHandle, store: &Store, path: &str) -> Result<Target, String> {
@@ -384,6 +389,7 @@ pub fn resolve_target(app: &AppHandle, store: &Store, path: &str) -> Result<Targ
             root: full,
             entrypoint: meta.entrypoint,
             standalone: false,
+            cloud_document_id: None,
         });
     }
 
@@ -404,6 +410,7 @@ pub fn resolve_target(app: &AppHandle, store: &Store, path: &str) -> Result<Targ
         root: parent,
         entrypoint: name,
         standalone: true,
+        cloud_document_id: store.linked_document_id(path)?,
     })
 }
 
@@ -423,6 +430,9 @@ fn read_target_sources(
     target: &Target,
 ) -> Result<HashMap<String, Vec<u8>>, String> {
     let mut map = crate::drive::assets::asset_files(app, store);
+    if let Some(document_id) = &target.cloud_document_id {
+        map.extend(crate::cloud::document_assets::saved_files(app, document_id));
+    }
 
     if target.standalone {
         collect_loose_files(&target.root, "", &mut map)?;
@@ -522,14 +532,15 @@ pub fn relative_path(project_dir: &Path, path: &Path) -> Option<String> {
 pub fn collect_files(project_dir: &Path) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
 
-    for entry in WalkDir::new(project_dir).into_iter().filter_map(|e| e.ok()) {
+    let walker = WalkDir::new(project_dir).into_iter().filter_entry(|entry| entry.depth() != 1 || !is_hidden(entry));
+    for entry in walker.filter_map(|e| e.ok()) {
         if !entry.file_type().is_file() {
             continue;
         }
         let Some(relative) = relative_path(project_dir, entry.path()) else {
             continue;
         };
-        if relative == PROJECT_META_FILE || relative.starts_with('.') {
+        if relative == PROJECT_META_FILE {
             continue;
         }
         files.push(relative);
@@ -562,14 +573,11 @@ pub struct FileEntry {
 pub fn list_files(project_dir: &Path) -> Result<Vec<FileEntry>, String> {
     let mut entries = Vec::new();
 
-    for entry in WalkDir::new(project_dir).into_iter().filter_map(|e| e.ok()) {
+    for entry in WalkDir::new(project_dir).into_iter().filter_entry(|entry| !is_hidden(entry)).filter_map(|e| e.ok()) {
         let Some(relative) = relative_path(project_dir, entry.path()) else {
             continue;
         };
         if relative.is_empty() || relative == PROJECT_META_FILE {
-            continue;
-        }
-        if relative.split('/').any(|segment| segment.starts_with('.')) {
             continue;
         }
 

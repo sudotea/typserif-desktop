@@ -2,7 +2,7 @@
   import Icon from "@iconify/svelte";
   import type { Snippet } from "svelte";
   import type { BrowseEntry } from "#lib/ts/api";
-  import type { ItemSelection } from "#lib/ts/local-selection.svelte";
+  import type { ItemSelection } from "#lib/ts/selection/entry-selection.svelte";
   import { mirrorRole } from "#lib/ts/mirror";
   import SelectCheckbox from "../drive/SelectCheckbox.svelte";
   import DeviceTagChips from "./DeviceTagChips.svelte";
@@ -17,12 +17,7 @@
     actions: Snippet<[BrowseEntry]>;
     onactivate: (entry: BrowseEntry) => void;
     oncontextmenu: (event: MouseEvent, entry: BrowseEntry) => void;
-    ondragstart: (event: DragEvent, path: string) => void;
-    ondragend: () => void;
     selection: ItemSelection;
-    ondragover: (event: DragEvent, path: string) => void;
-    ondragleave: (path: string) => void;
-    ondrop: (event: DragEvent, path: string) => void;
   }
 
   let {
@@ -32,11 +27,6 @@
     actions,
     onactivate,
     oncontextmenu,
-    ondragstart,
-    ondragend,
-    ondragover,
-    ondragleave,
-    ondrop,
     selection,
   }: Props = $props();
 
@@ -50,17 +40,13 @@
   role="button"
   tabindex="0"
   title={entry.name}
-  draggable="true"
+  data-drive-item={entry.path}
+  data-drop-target={entry.path}
   onclick={(event) => {
     if (!selection.click(event)) onactivate(entry);
   }}
   onkeydown={(event) => event.key === "Enter" && onactivate(entry)}
   oncontextmenu={(event) => oncontextmenu(event, entry)}
-  ondragstart={(event) => ondragstart(event, entry.path)}
-  {ondragend}
-  ondragover={(event) => ondragover(event, entry.path)}
-  ondragleave={() => ondragleave(entry.path)}
-  ondrop={(event) => ondrop(event, entry.path)}
 >
   <SelectCheckbox {selection} label={entry.name} class="mr-2" />
   <div
@@ -80,7 +66,7 @@
       <LocalSyncBadge {entry} />
     </div>
     <p class="truncate text-xs text-[var(--color-ink-muted)]">{details}</p>
-    <DeviceTagChips path={entry.path} compact />
+    <DeviceTagChips path={entry.path} />
   </div>
   <LocalStarButton {entry} />
   {@render actions(entry)}

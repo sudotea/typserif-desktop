@@ -42,7 +42,7 @@
           <Icon icon={itemIcon(item)} class="shrink-0 text-xl {item.language === 'drawing' ? 'text-orange-500' : 'text-[var(--color-accent)]'}" />
           <span class="min-w-0 flex-1 truncate text-sm font-medium">{item.name}</span>
           {#if item.language !== "drawing" && !(item.kind === "project" ? linkedProject(item.id) : linkedDocument(item.id))}
-            <Icon icon="ph:cloud-arrow-down" class="shrink-0 text-sm text-[var(--color-ink-muted)]" />
+            <Icon icon="mdi:cloud-download" class="shrink-0 text-sm text-[var(--color-ink-muted)]" />
           {/if}
         </button>
       {/each}

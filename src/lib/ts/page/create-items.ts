@@ -3,6 +3,7 @@ import type { DocumentLanguage } from "#lib/ts/document-language";
 import { app, serverHas } from "#lib/ts/state.svelte";
 import { dialogs, type Dialog } from "./dialogs.svelte";
 import { convertDocuments, importZip } from "./entry-actions";
+import { importFiles } from "./target-actions";
 
 function openDialog(dialog: Dialog, language: DocumentLanguage = "typst") {
   dialogs.createLanguage = language;
@@ -56,6 +57,13 @@ export function localCreateItems(): CreateOption[] {
     projectItem("new-project"),
     drawingItem(false),
     {
+      label: "Markdown file",
+      description: "Notes or a README with a live preview",
+      icon: "mdi:language-markdown",
+      color: "text-emerald-500",
+      run: () => openDialog({ kind: "new-markdown" }),
+    },
+    {
       label: "From template",
       description: "Start from a Typst Universe template",
       icon: "mdi:view-grid-plus-outline",
@@ -68,7 +76,8 @@ export function localCreateItems(): CreateOption[] {
 
 export function localImportItems(): CreateOption[] {
   return [
-    { label: "File", description: ".docx, .tex, .md, .html", icon: "mdi:file-import", color: "text-purple-500", run: convertDocuments },
+    { label: "Files", description: "PDF, CSV, Excel, LaTeX, images and any other", icon: "mdi:file-upload-outline", color: "text-emerald-500", run: () => importFiles() },
+    { label: "Convert to Typst", description: ".docx, .tex, .md, .html", icon: "mdi:file-import", color: "text-purple-500", run: convertDocuments },
     {
       label: "Word, Google Docs or Notion",
       description: "as a project with pictures",

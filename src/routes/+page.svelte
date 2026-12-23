@@ -38,6 +38,7 @@
   import AppHeader from "#lib/components/page/AppHeader.svelte";
   import AppNotices from "#lib/components/page/AppNotices.svelte";
   import UpdateNotice from "#lib/components/page/UpdateNotice.svelte";
+  import MissingFilesNotice from "#lib/components/page/MissingFilesNotice.svelte";
   import CloudDialogs from "#lib/components/page/CloudDialogs.svelte";
   import DropOverlay from "#lib/components/page/DropOverlay.svelte";
   import EditorSidebar from "#lib/components/page/EditorSidebar.svelte";
@@ -50,6 +51,10 @@
   import ReviewPanel from "#lib/components/review/ReviewPanel.svelte";
   import SearchBar from "#lib/components/search/SearchBar.svelte";
   import TemplatesView from "#lib/components/templates/TemplatesView.svelte";
+  import PdfPageView from "#lib/components/viewer/PdfPageView.svelte";
+  import FilePageView from "#lib/components/viewer/FilePageView.svelte";
+  import FilePane from "#lib/components/viewer/FilePane.svelte";
+  import { followOutsideDataChanges, refreshOpenDataTables } from "#lib/ts/data-table/workspace-store";
   import FileViewerOverlay from "#lib/components/viewer/FileViewerOverlay.svelte";
   import ImageView from "#lib/components/viewer/ImageView.svelte";
   import PdfView from "#lib/components/viewer/PdfView.svelte";
@@ -68,6 +73,7 @@
   import {
     app,
     closeTab,
+    isPlainTextTarget,
     openTarget,
     downloadCloudFile,
     downloadDocument,
@@ -91,6 +97,8 @@
   import { editorSettingsStore } from "#lib/ts/editor/settings";
   import { buildPageActions, registerPageActions } from "#lib/ts/editor/slash/page-actions";
   import { registerHotkey, unregisterAll } from "#lib/ts/hotkeys";
+  import { filePage } from "#lib/ts/file-page.svelte";
+  import { openRequestedFile, pdfPage } from "#lib/ts/pdf-page.svelte";
   import { openCloudFile, uploadCloudFiles } from "#lib/ts/page/cloud-actions";
   import { requestCloudDelete } from "#lib/ts/page/cloud-delete";
   import { createTemplateEntry, openGit } from "#lib/ts/page/entry-actions";
@@ -107,7 +115,7 @@
 
   let editorView = $state<EditorView | null>(null);
   let searchBar = $state<SearchBar | null>(null);
-  const viewMode = $derived<PreviewMode>(previewWindow.open ? "editor" : previewMode.current);
+  const viewMode = $derived<PreviewMode>(previewWindow.open || isPlainTextTarget() ? "editor" : previewMode.current);
   const typing = new PreviewTyping(() => editorView);
   const typingInPreview = $derived(
     $editorSettingsStore.typeInPreview && viewMode === "preview" && /\.typ$/i.test(app.activePath ?? ""),
@@ -164,6 +172,12 @@
     if (startsImageCall(app.editorContent, target.offset)) typing.imageSelected = true;
     else typing.openPopup({ reason: "code", message: CODE_TEXT_MESSAGE });
   }
+
+  const loadedTarget = $derived(app.view === "editor" && app.activePath ? (app.target?.path ?? null) : null);
+
+  $effect(() => {
+    if (loadedTarget) untrack(() => void refreshOpenDataTables());
+  });
 
   function openProjectLink(path: string) {
     if (app.target?.files.some((file) => !file.is_dir && file.path === path)) openFile(path);
@@ -229,6 +243,7 @@
   }
 
   async function saveWithFormatting() {
+    if (app.view === "pdf") await pdfPage.current?.session.save();
     if (app.view !== "editor") return;
     await formatBeforeSave(editorView, app.activePath);
     saveAndCompile();
@@ -259,7 +274,7 @@
       "toggle-sidebar": toggleEditorSidebar,
       "show-shortcuts": showShortcuts,
     });
-    const openedFiles = onOpenedFiles(openTarget);
+    const openedFiles = onOpenedFiles(openRequestedFile);
     const stopUpdateChecks = startUpdateChecks();
 
     registerHotkey("search", (event) => {
@@ -328,6 +343,8 @@
   });
 </script>
 
+<svelte:window onfocus={() => void followOutsideDataChanges()} />
+
 <div class="flex h-screen flex-col" class:focus-mode={$focusModeStore}>
   <div data-focus-hidden class="contents">
     <AppHeader view={editorView} bind:searchBar onpresent={(layout) => (presentationLayout = layout)} />
@@ -335,6 +352,7 @@
   <AppNotices />
   <div data-focus-hidden class="contents">
     <UpdateNotice />
+    <MissingFilesNotice />
   </div>
 
   <div class="flex min-h-0 flex-1">
@@ -393,6 +411,14 @@
     {:else if app.view === "drawing" && openDrawing.current}
       {#key openDrawing.current}
         <DrawingView drawing={openDrawing.current} template={openDrawing.template} />
+      {/key}
+    {:else if app.view === "pdf" && pdfPage.current}
+      {#key pdfPage.current}
+        <PdfPageView pdf={pdfPage.current} />
+      {/key}
+    {:else if app.view === "file" && filePage.current}
+      {#key filePage.current}
+        <FilePageView file={filePage.current} />
       {/key}
     {:else}
       <div data-focus-hidden class="contents">
@@ -479,13 +505,15 @@
             {#key drawingPath}
               <DrawingView drawing={{ kind: "local", path: drawingPath, name: app.activePath.replace(/\.excalidraw$/i, "") }} template={null} embedded />
             {/key}
-          {:else if app.target && app.activePath && api.isViewablePath(app.activePath)}
+          {:else if app.target && app.activePath}
             {@const viewPath = `${app.target.path}/${app.activePath}`}
             {#key viewPath}
               {#if api.isPdfPath(viewPath)}
                 <PdfView path={viewPath} />
-              {:else}
+              {:else if api.isImagePath(viewPath)}
                 <ImageView path={viewPath} />
+              {:else}
+                <FilePane name={app.activePath.split("/").pop() ?? app.activePath} loadBytes={() => api.readFileBytes(viewPath)} />
               {/if}
             {/key}
           {:else}
@@ -493,11 +521,7 @@
               class="empty-state flex-1 bg-[var(--color-editor)]"
             >
               <Icon icon="ph:file-dashed" class="text-3xl" />
-              <p class="text-sm">
-                {app.activePath
-                  ? "This file cannot be edited as text"
-                  : "Select a file to edit"}
-              </p>
+              <p class="text-sm">Select a file to edit</p>
             </div>
           {/if}
         </div>
@@ -509,7 +533,7 @@
         {#if viewMode !== "editor"}
           <div class="min-w-0 {viewMode === 'split' ? 'flex-[var(--preview-grow)_1_0%]' : 'flex-1'}" data-focus-hidden>
             {#if fileKind === "markdown" && app.target && app.activePath}
-              <MarkdownPreview content={app.editorContent} filePath={app.activePath} targetPath={app.target.path} onopenfile={openProjectLink} />
+              <MarkdownPreview content={app.editorContent} filePath={app.activePath} workspacePath={app.target.standalone ? app.target.path : `${app.target.path}/${app.activePath}`} onopenfile={openProjectLink} />
             {:else}
               <Preview
                 compiled={app.compiled}

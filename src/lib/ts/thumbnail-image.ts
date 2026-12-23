@@ -5,7 +5,7 @@ const MAX_CACHED = 300;
 const cache = new Map<string, Promise<string>>();
 let lastDrawing: Promise<unknown> = Promise.resolve();
 
-async function loadImage(source: string): Promise<HTMLImageElement> {
+export async function loadImage(source: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.src = source;
   await image.decode();

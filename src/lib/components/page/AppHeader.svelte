@@ -10,7 +10,7 @@
   import PresentMenu from "#lib/components/presentation/PresentMenu.svelte";
   import SearchBar from "#lib/components/search/SearchBar.svelte";
   import { dialogs } from "#lib/ts/page/dialogs.svelte";
-  import { app, closeTarget, runSync, saveAndCompile } from "#lib/ts/state.svelte";
+  import { app, closeTarget, isPlainTextTarget, isTextOnlyTarget, runSync, saveAndCompile } from "#lib/ts/state.svelte";
   import { redoEdit, undoEdit } from "#lib/ts/editor-actions";
   import { openGit } from "#lib/ts/page/entry-actions";
   import { copyAs, exportAs } from "#lib/ts/page/export-actions";
@@ -58,9 +58,16 @@
   </span>
 {/snippet}
 
+{#snippet appTitle()}
+  <AppLogo sizeClass="ml-1 h-5 w-5" />
+  <span data-tauri-drag-region class="ml-1 whitespace-nowrap text-[13px] font-semibold tracking-tight">
+    Typserif Desktop
+  </span>
+{/snippet}
+
 <header
   data-tauri-drag-region
-  class="flex h-14 shrink-0 select-none items-center gap-1.5 border-b border-[var(--color-line)] bg-[var(--color-surface)] {nativeTitleBar ? 'pl-20 pr-3' : 'pl-4'}"
+  class="flex h-14 shrink-0 select-none items-center gap-1.5 border-b border-[var(--color-line)] bg-[var(--color-surface)] {nativeTitleBar ? 'pl-20 pr-4' : 'pl-4'}"
 >
   {#if app.view === "editor"}
     <button
@@ -100,11 +107,8 @@
     {#if app.dirty}
       <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-accent)]" title="Unsaved changes"></span>
     {/if}
-  {:else}
-    <AppLogo sizeClass="ml-1 h-5 w-5" />
-    <span data-tauri-drag-region class="ml-1 text-[13px] font-semibold tracking-tight">
-      Typserif Desktop
-    </span>
+  {:else if !nativeTitleBar}
+    {@render appTitle()}
   {/if}
 
   <div data-tauri-drag-region class="h-full flex-1"></div>
@@ -119,10 +123,10 @@
       <span title="Cloud sync connection">
         {@render statusBadge(
           app.wsStatus === "connected"
-            ? "ph:cloud-check"
+            ? "mdi:cloud-check"
             : app.wsStatus === "connecting"
               ? "ph:circle-notch"
-              : "ph:cloud-slash",
+              : "mdi:cloud-off",
           wsLabel[app.wsStatus] ?? "Offline (polling)",
           app.wsStatus === "connected"
             ? "success"
@@ -165,9 +169,13 @@
       </button>
     {/if}
 
-    <PreviewModeMenu />
+    {#if !isPlainTextTarget()}
+      <PreviewModeMenu />
+    {/if}
 
-    <PresentMenu disabled={!app.compiled?.pages.length} {onpresent} />
+    {#if !isTextOnlyTarget()}
+      <PresentMenu disabled={!app.compiled?.pages.length} {onpresent} />
+    {/if}
 
     {#if app.target && !app.target.standalone}
       <button class="btn btn-ghost" onclick={openGit} aria-label="Git" title="Pull and push with Git">
@@ -176,28 +184,30 @@
       </button>
     {/if}
 
-    <ExportMenu onexport={exportAs} />
+    {#if !isTextOnlyTarget()}
+      <ExportMenu onexport={exportAs} />
 
-    <div class="group relative">
-      <button
-        class="btn btn-ghost" title="Copy" aria-label="Copy"
-      >
-        <Icon icon="ph:copy" />
-        <span class="btn-label">Copy</span>
-      </button>
-      <div
-        class="menu invisible absolute right-0 top-full z-20 w-32 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
-      >
-        {#each ["png", "svg"] as format}
-          <button
-            class="menu-item uppercase"
-            onclick={() => copyAs(format)}
-          >
-            {format}
-          </button>
-        {/each}
+      <div class="group relative">
+        <button
+          class="btn btn-ghost" title="Copy" aria-label="Copy"
+        >
+          <Icon icon="ph:copy" />
+          <span class="btn-label">Copy</span>
+        </button>
+        <div
+          class="menu invisible absolute right-0 top-full z-20 w-32 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+        >
+          {#each ["png", "svg"] as format}
+            <button
+              class="menu-item uppercase"
+              onclick={() => copyAs(format)}
+            >
+              {format}
+            </button>
+          {/each}
+        </div>
       </div>
-    </div>
+    {/if}
 
     {#if (app.target?.cloud_project_id || app.documentLink) && !app.collabIntent}
       <button
@@ -235,5 +245,8 @@
     <div class="divider-v ml-1 mr-0"></div>
 
     <WindowControls />
+  {:else if app.view !== "editor"}
+    <div class="divider-v mx-1"></div>
+    {@render appTitle()}
   {/if}
 </header>
