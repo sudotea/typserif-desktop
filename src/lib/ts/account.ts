@@ -1,15 +1,37 @@
+import { leaveAccountLook } from "#lib/ts/account-look";
 import * as api from "#lib/ts/api";
 import { clearCloudSpaces } from "#lib/ts/cloud-spaces";
+import { forgetSnippets } from "#lib/ts/editor/snippets";
 import { closeDrawing } from "#lib/ts/drawing/open.svelte";
 import { closeFilePage } from "#lib/ts/file-page.svelte";
+import { forgetNotifications, refreshUnread } from "#lib/ts/notifications";
 import { closePdfPage } from "#lib/ts/pdf-page.svelte";
-import { app, closeTarget, refreshAccount, refreshCloud, refreshEntries, setError, setStatus, updateCustomThemes } from "#lib/ts/state.svelte";
+import { app, closeTarget, refreshAccount, refreshCloud, refreshEntries, restartAutoSync, setError, setStatus, updateCustomThemes } from "#lib/ts/state.svelte";
+import { forgetTags } from "#lib/ts/tags";
+
+function forgetAccountData() {
+  app.cloudSpace = null;
+  app.cloudFolder = null;
+  forgetSnippets();
+  forgetTags();
+  forgetNotifications();
+}
+
+export async function showActiveAccount() {
+  forgetAccountData();
+  app.settings = await api.getSettings();
+  restartAutoSync();
+  await refreshAccount();
+  void refreshUnread();
+}
 
 export async function signOut() {
   try {
     await api.cloudLogout();
     app.account = null;
     app.cloudProjects = [];
+    forgetAccountData();
+    leaveAccountLook();
     await clearCloudSpaces();
     updateCustomThemes([]);
     app.scope = "local";
@@ -26,8 +48,7 @@ export async function switchAccount(account: api.SavedAccount) {
     if (app.view === "file") closeFilePage();
     if (app.view === "pdf" && !(await closePdfPage())) return;
     await api.cloudSwitchAccount(account.key);
-    app.settings = await api.getSettings();
-    await refreshAccount();
+    await showActiveAccount();
     await refreshEntries();
     if (app.scope === "cloud") await refreshCloud();
     setStatus(`Switched to ${account.username || account.email}`);

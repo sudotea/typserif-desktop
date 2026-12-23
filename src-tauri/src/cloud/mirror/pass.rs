@@ -1,5 +1,6 @@
 use tauri::AppHandle;
 
+use super::account_folders::OtherFolder;
 use super::cloud::{Connection, Snapshot};
 use super::extra_folders::ExtraFolder;
 use super::layout::{safe_name, Layout, SHARED_FOLDER, TEAMS_FOLDER};
@@ -42,7 +43,7 @@ fn snapshot(connection: &Connection, plan: &SpacePlan) -> Result<Snapshot, Strin
     if plan.shared { connection.shared_snapshot() } else { connection.owned_snapshot() }
 }
 
-pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: &str, extras: &[ExtraFolder]) -> MirrorReport {
+pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: &str, extras: &[ExtraFolder], others: &[OtherFolder]) -> MirrorReport {
     let mut report = MirrorReport::default();
     let root = root.trim_matches('/').to_string();
     let server = sync::check_compatibility(server_url);
@@ -91,7 +92,7 @@ pub fn run(app: &AppHandle, store: &Store, server_url: &str, token: &str, root: 
                 missing_kinds: Vec::new(),
                 report: MirrorReport::default(),
             }
-            .run(),
+            .run(others),
             Err(error) => MirrorReport { problems: vec![format!("{}: {error}", plan.base)], ..MirrorReport::default() },
         });
         report.add(space_report);

@@ -116,6 +116,23 @@ pub fn forget_inside(store: &Store, path: &str) -> Result<(), String> {
     })
 }
 
+pub fn has_other_owner(store: &Store, path: &str) -> Result<bool, String> {
+    store.with(|connection| {
+        connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM mirror_items WHERE path = ?1 AND account_key <> ?2)",
+            params![path, account()],
+            |row| row.get(0),
+        )
+    })
+}
+
+pub fn forget_everywhere(store: &Store, path: &str) -> Result<(), String> {
+    store.with(|connection| {
+        connection.execute("DELETE FROM mirror_items WHERE path = ?1", params![path])?;
+        Ok(())
+    })
+}
+
 pub fn save(store: &Store, space: &str, record: &Record) -> Result<(), String> {
     store.with(|connection| {
         connection.execute(

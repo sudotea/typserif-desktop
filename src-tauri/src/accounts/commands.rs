@@ -1,6 +1,8 @@
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::db::Store;
+use crate::accounts::saved::{use_account, SavedAccount};
+use crate::cloud::linked_sync::background::BackgroundSync;
 use crate::cloud::sync::Account;
 use crate::drive::workspace::{load_settings, save_settings};
 use crate::cloud::socket::WsState;
@@ -25,12 +27,18 @@ pub fn cloud_login(
     let response = sync::login_with_code(&server_url, &code, &device_name)?;
 
     let mut settings = load_settings(&app, &store)?;
-    settings.server_url = server_url.clone();
-    settings.device_token = Some(response.token.clone());
-    settings.account_email = Some(response.email.clone());
-    settings.account_username = Some(response.username.clone());
+    let account = SavedAccount {
+        server_url: server_url.clone(),
+        device_token: response.token.clone(),
+        email: response.email.clone(),
+        username: response.username.clone(),
+        sync_seconds: None,
+        background_sync: None,
+    };
+    use_account(&mut settings, account);
     save_settings(&store, &settings)?;
     crate::accounts::saved::activate(&store, &mut settings)?;
+    app.state::<BackgroundSync>().restart(&app, settings.background_sync);
     spaces::set_active_space(None);
 
     ws_state.stop(&app);

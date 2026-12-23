@@ -1,4 +1,5 @@
 import { readable } from "svelte/store";
+import { activeAccountKey } from "#lib/ts/active-account";
 import { reviewRequest } from "#lib/ts/review/client";
 import { app } from "#lib/ts/state.svelte";
 
@@ -17,14 +18,18 @@ export interface GrammarMatch {
   category: string;
 }
 
-let statusRequest: Promise<boolean> | null = null;
+const statusByAccount = new Map<string, Promise<boolean>>();
 
 export function grammarAvailable(): Promise<boolean> {
   if (!app.account) return Promise.resolve(false);
-  statusRequest ??= reviewRequest<{ available: boolean }>("GET", "/grammar")
+  const accountKey = activeAccountKey();
+  const known = statusByAccount.get(accountKey);
+  if (known) return known;
+  const request = reviewRequest<{ available: boolean }>("GET", "/grammar")
     .then((status) => status.available === true)
     .catch(() => false);
-  return statusRequest;
+  statusByAccount.set(accountKey, request);
+  return request;
 }
 
 export const grammarAvailableStore = readable(false, (set) => {

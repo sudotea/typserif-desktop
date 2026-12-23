@@ -47,14 +47,17 @@ fn requested_keys(files: &HashMap<String, Vec<u8>>) -> BTreeSet<String> {
     sources.iter().flat_map(|text| literal_paths(text)).map(input_key).collect()
 }
 
-fn extra_sync_folders(app: &AppHandle, store: &Store) -> Vec<ExtraFolder> {
-    load_settings(app, store).map(|settings| extra_folders::load(app, store, &settings.mirror_extra_folders)).unwrap_or_default()
+fn drive_of(app: &AppHandle, store: &Store, target: &Target) -> Option<(PathBuf, Vec<ExtraFolder>)> {
+    let root = workspace_root(app, store).ok()?;
+    let settings = load_settings(app, store).ok()?;
+    settings.sync_folders.values().find_map(|folders| {
+        let mirror_root = root.join(folders.folder.as_ref()?);
+        let extras = extra_folders::load(app, store, &folders.extra_folders);
+        drive_base(mirror_root, target, &extras).map(|base| (base, extras))
+    })
 }
 
-fn drive_base(app: &AppHandle, store: &Store, target: &Target, extras: &[ExtraFolder]) -> Option<PathBuf> {
-    let root = workspace_root(app, store).ok()?;
-    let mirror = load_settings(app, store).ok()?.mirror_folder?;
-    let mirror_root = root.join(&mirror);
+fn drive_base(mirror_root: PathBuf, target: &Target, extras: &[ExtraFolder]) -> Option<PathBuf> {
     if extras.iter().any(|extra| target.root.starts_with(&extra.location)) {
         return Some(mirror_root);
     }
@@ -89,8 +92,7 @@ pub fn add_drawing_inputs(app: &AppHandle, store: &Store, target: &Target, files
     if keys.is_empty() {
         return;
     }
-    let extras = extra_sync_folders(app, store);
-    let Some(base) = drive_base(app, store, target, &extras) else { return };
+    let Some((base, extras)) = drive_of(app, store, target) else { return };
     let is_personal = !base.parent().is_some_and(|parent| parent.ends_with(TEAMS_FOLDER));
     for key in &keys {
         let in_extra_folder = if is_personal { drawing_in_extra_folder(&extras, key) } else { None };
@@ -104,12 +106,12 @@ pub fn add_drawing_inputs(app: &AppHandle, store: &Store, target: &Target, files
     files.insert(LOOKED_UP_FILE.to_string(), listed.join("\n").into_bytes());
 }
 
-pub fn sys_inputs(files: &HashMap<String, Bytes>) -> Dict {
-    let mut entries: Vec<(String, Value)> = files
 pub fn add_values(files: &mut HashMap<String, Vec<u8>>, values: HashMap<String, String>) {
     files.extend(values.into_iter().map(|(name, value)| (format!("{VALUES_FOLDER}{name}"), value.into_bytes())));
 }
 
+pub fn sys_inputs(files: &HashMap<String, Bytes>) -> Dict {
+    let mut entries: Vec<(String, Value)> = files
         .iter()
         .filter_map(|(path, data)| {
             if path == LOOKED_UP_FILE {
@@ -138,8 +140,6 @@ mod tests {
     }
 
     #[test]
-    fn drawing_paths_become_sync_folder_files() {
-    #[test]
     fn values_are_text_inputs() {
         let mut files = HashMap::new();
         add_values(&mut files, HashMap::from([("name".to_string(), "Ada".to_string())]));
@@ -147,6 +147,8 @@ mod tests {
         assert_eq!(sys_inputs(&files).get("name").ok(), Some(&Value::Str("Ada".into())));
     }
 
+    #[test]
+    fn drawing_paths_become_sync_folder_files() {
         let file = drawing_file(Path::new("/work/Typserif"), "/School/Math: part 1.drawing");
         assert_eq!(file, PathBuf::from("/work/Typserif/School/Math- part 1.excalidraw"));
     }

@@ -61,6 +61,11 @@ impl BackgroundSync {
         *sender = Some(message_sender);
     }
 
+    pub fn restart(&self, app: &AppHandle, enabled: bool) {
+        self.set_enabled(app, false);
+        self.set_enabled(app, enabled);
+    }
+
     pub fn cloud_changed(&self, event: DeviceEvent) {
         self.send(Message::CloudChanged(event));
     }

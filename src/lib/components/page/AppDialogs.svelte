@@ -3,11 +3,11 @@
   import MissingFilesModal from "#lib/components/local/MissingFilesModal.svelte";
   import LoginModal from "#lib/components/LoginModal.svelte";
   import SettingsPage from "#lib/components/SettingsPage.svelte";
+  import { showActiveAccount } from "#lib/ts/account";
   import { close, dialogs } from "#lib/ts/page/dialogs.svelte";
   import {
     app,
     cancelCollabConflict,
-    refreshAccount,
     resolveCollabConflict,
     setStatus,
   } from "#lib/ts/state.svelte";
@@ -21,7 +21,7 @@
     serverUrl={app.settings?.server_url ?? ""}
     onsuccess={async () => {
       close();
-      await refreshAccount();
+      await showActiveAccount();
       app.scope = "cloud";
       setStatus("Connected to Typserif");
     }}

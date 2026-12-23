@@ -54,6 +54,11 @@ export async function loadTags() {
   } catch {}
 }
 
+export function forgetTags() {
+  tagsStore.set([]);
+  itemTagsStore.set(new Map());
+}
+
 export async function createTag(name: string, color: string): Promise<Tag> {
   const tag = await request<Tag>("/api/tags", "POST", { name, color });
   tagsStore.update((tags) => [...tags, tag].sort((first, second) => first.name.localeCompare(second.name)));

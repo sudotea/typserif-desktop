@@ -1,8 +1,9 @@
 use serde::Serialize;
 
 use super::cloud::{Connection, Snapshot};
+use super::account_folders::OtherFolder;
 use super::extra_folders::ExtraFolder;
-use super::layout::Layout;
+use super::layout::{Layout, DRAWING_EXTENSION};
 use super::missing::MissingItem;
 use super::records::{self, Kind, Record};
 
@@ -92,7 +93,11 @@ impl SpaceSync<'_> {
     }
 
     pub fn is_new(&self, path: &str) -> bool {
-        !self.is_recorded(path) && !self.layout.store.linked_to_any_account(path).unwrap_or(true)
+        let store = self.layout.store;
+        let is_drawing = path.to_lowercase().ends_with(DRAWING_EXTENSION);
+        !self.is_recorded(path)
+            && !store.linked_to_any_account(path).unwrap_or(true)
+            && !(is_drawing && records::has_other_owner(store, path).unwrap_or(true))
     }
 
     pub fn in_cloud(&self, record: &Record) -> bool {
@@ -106,8 +111,9 @@ impl SpaceSync<'_> {
         !record.delete_requested && self.in_cloud(record) && !self.layout.exists(&record.path)
     }
 
-    pub fn run(mut self) -> MirrorReport {
+    pub fn run(mut self, others: &[OtherFolder]) -> MirrorReport {
         self.reload_records();
+        self.leave_folders_of(others);
         if let Some(error) = self.snapshot.drawings_error.clone().filter(|_| self.features.drawings) {
             self.problem("Drawings were not synced", error);
         }

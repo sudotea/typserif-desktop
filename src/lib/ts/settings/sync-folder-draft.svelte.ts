@@ -19,6 +19,8 @@ export class SyncFolderDraft {
   folder = $state(DEFAULT_MIRROR_FOLDER);
   extras = $state<ExtraSyncFolder[]>([]);
 
+  private accountKey = "";
+
   private get added() {
     return this.extras.filter((extra) => !this.status?.extra_folders.some((saved) => saved.location === extra.location));
   }
@@ -43,6 +45,12 @@ export class SyncFolderDraft {
     this.status = latest;
     rememberSyncFolders(this.status);
     if (!keepEdits) this.discard();
+  }
+
+  async showAccount(accountKey: string) {
+    if (this.accountKey !== accountKey) this.status = null;
+    this.accountKey = accountKey;
+    await this.refresh();
   }
 
   discard() {

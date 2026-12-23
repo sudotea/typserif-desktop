@@ -4,13 +4,13 @@ import { isEditableTextPath, isMarkdownPath } from "./editor/file-kind";
 import { recordOpenedTarget } from "./recent";
 import {
   CUSTOM_THEME_NAME,
-  fetchCustomThemes,
   isCustomTheme,
   showCustomColors,
   storeCustomThemes,
   storedCustomThemes,
   type CustomTheme,
 } from "./custom-themes";
+import { rememberAccountLook, showAccountLook } from "./account-look";
 import * as api from "./api";
 import {
   closeLiveSession,
@@ -301,6 +301,7 @@ export function applyAccent(color: string | null) {
     root.removeProperty("--color-on-accent");
     localStorage.removeItem(ACCENT_KEY);
   }
+  rememberAccountLook();
 }
 
 export function applyTextScale(scale: TextScale) {
@@ -434,7 +435,6 @@ async function refreshServerFeatures() {
   app.serverFeatures = await api.cloudCheckCompatibility(serverUrl).then((status) => status.features ?? [], () => []);
 }
 
-export async function refreshAccount() {
 export async function confirmServerHas(feature: ServerFeature): Promise<boolean> {
   if (!serverHas(feature)) await refreshServerFeatures();
   return serverHas(feature);
@@ -445,6 +445,7 @@ async function loadCloudDrawings(folder: string | null | "shared"): Promise<Clou
   return serverHas("drawings") ? listCloudDrawings(folder) : [];
 }
 
+export async function refreshAccount() {
   try {
     const account = await api.cloudAccount();
     if (account) await refreshServerFeatures();
@@ -481,11 +482,11 @@ interface CloudSnapshot {
 }
 
 function cloudCacheKey() {
-  return `cloud:${app.account?.email ?? ""}:${app.cloudSpace ?? "personal"}:${app.cloudFolder ?? "root"}`;
+  return `cloud:${app.settings?.server_url ?? ""}:${app.account?.email ?? ""}:${app.cloudSpace ?? "personal"}:${app.cloudFolder ?? "root"}`;
 }
 
 function applyCloudSnapshot(snapshot: CloudSnapshot) {
-  app.cloudDrawings = snapshot.drawings ?? [];
+  app.cloudDrawings = Array.isArray(snapshot.drawings) ? snapshot.drawings : [];
   if (app.cloudFolder === "shared") {
     app.cloudDocuments = snapshot.documents;
     app.cloudProjects = snapshot.projects;
@@ -506,7 +507,6 @@ function applyCloudSnapshot(snapshot: CloudSnapshot) {
   }
 }
 
-export async function refreshCloud() {
 async function loadCloudSnapshot(folder: string | null | "shared"): Promise<CloudSnapshot> {
   if (folder === "shared") {
     const [shared, drawings] = await Promise.all([api.cloudListShared(), loadCloudDrawings("shared")]);
@@ -544,13 +544,14 @@ async function loadLinkedItems(isLatest: () => boolean) {
 let lastCloudRequest = 0;
 let shownCloudKey: string | null = null;
 
+export async function refreshCloud() {
   if (!app.account) return;
 
   const request = ++lastCloudRequest;
   const isLatest = () => request === lastCloudRequest;
   const cacheKey = cloudCacheKey();
-
   app.cloudLoading = true;
+
   const linkedItems = loadLinkedItems(isLatest);
   const loading = loadCloudSnapshot(app.cloudFolder).then(
     (snapshot) => ({ snapshot, error: null }),
@@ -563,24 +564,26 @@ let shownCloudKey: string | null = null;
       applyCloudSnapshot(saved);
       shownCloudKey = cacheKey;
     }
+  }
 
-    applyCloudSnapshot(snapshot);
-    app.cloudOffline = false;
   const { snapshot, error } = await loading;
   await linkedItems;
   if (!isLatest()) return;
 
   if (snapshot) {
+    applyCloudSnapshot(snapshot);
+    shownCloudKey = cacheKey;
+    app.cloudOffline = false;
     api.saveCloudCache(cacheKey, JSON.stringify(snapshot)).catch(() => {});
   } else if (shownCloudKey === cacheKey) {
     app.cloudOffline = true;
   } else {
     setError(error);
   }
+  app.cloudLoading = false;
 }
 
 export function cloudBreadcrumbs(): CloudFolder[] {
-  app.cloudLoading = false;
   if (app.cloudFolder === "shared" || app.cloudFolder === null) return [];
 
   const byId = new Map(app.cloudFolderTree.map((folder) => [folder.id, folder]));

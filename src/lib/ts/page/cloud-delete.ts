@@ -1,3 +1,4 @@
+import { activeAccountKey } from "#lib/ts/active-account";
 import * as api from "#lib/ts/api";
 import { app, refreshCloud, setError } from "#lib/ts/state.svelte";
 import { showToast } from "#lib/ts/toasts.svelte";
@@ -8,7 +9,7 @@ export type DeletableKind = "document" | "project" | "folder" | "file";
 const retentionBySpace = new Map<string, number>();
 
 function spaceKey() {
-  return app.cloudSpace ?? "personal";
+  return `${activeAccountKey()}:${app.cloudSpace ?? "personal"}`;
 }
 
 export async function trashKeepsItems() {

@@ -241,23 +241,17 @@
       return;
     }
     compatibilityTimer = setTimeout(async () => {
+      compatibility = null;
       checkingCompatibility = true;
       try {
         compatibility = await api.cloudCheckCompatibility(url);
       } catch {
         compatibility = null;
       } finally {
-      compatibility = null;
         checkingCompatibility = false;
       }
     }, 600);
   });
-  let saving = $state(false);
-  let info = $state<AppInfo | null>(null);
-
-  $effect(() => {
-    if (section === "about" && !info) {
-      api
 
   const serverVersion = $derived.by(() => {
     if (!general.values.server_url.trim()) return "No server set";
@@ -265,6 +259,12 @@
     return "Checking...";
   });
 
+  let saving = $state(false);
+  let info = $state<AppInfo | null>(null);
+
+  $effect(() => {
+    if (section === "about" && !info) {
+      api
         .appInfo()
         .then((result) => (info = result))
         .catch(() => (info = null));
@@ -478,7 +478,7 @@
                   {/each}
                 </div>
               </SettingsRow>
-              <SettingsRow label="Color theme" description="Sets the surfaces, editor colors and default accent.">
+              <SettingsRow label="Color theme" description="Sets the surfaces, editor colors and default accent. The theme and accent are kept for each account.">
                 <div class="flex flex-wrap rounded-lg border border-[var(--color-line)] bg-[var(--color-surface-sunken)] p-0.5">
                   {#each colorThemes as entry}
                     {@render choiceButton(app.colorTheme === entry.id, () => applyColorTheme(entry.id), entry.label, entry.icon)}
@@ -582,9 +582,9 @@
             <MirrorCard draft={syncFolder} {saving} />
 
             <SettingsCard title="Server">
-              <SettingsRow label="Typserif server" description="The address of your Typserif instance." stacked>
+              <SettingsRow label="Typserif server" description={app.settings?.device_token ? "The server of the account you are using. Use Add account to sign in to another server, or sign out to change it." : "The address of your Typserif instance."} stacked>
                 <div class="flex w-full flex-col gap-1">
-                  <input class="{fieldClass} w-full" bind:value={general.values.server_url} />
+                  <input class="{fieldClass} w-full" disabled={Boolean(app.settings?.device_token)} bind:value={general.values.server_url} />
                   {#if checkingCompatibility}
                     <span class="flex items-center gap-1 text-[11px] text-[var(--color-ink-muted)]">
                       <Icon icon="ph:circle-notch" class="animate-spin" />
@@ -603,6 +603,9 @@
                   {/if}
                 </div>
               </SettingsRow>
+            </SettingsCard>
+
+            <SettingsCard title={app.account ? `Sync for ${app.account.email}` : "Sync"}>
               <SettingsRow
                 label="Automatic sync"
                 description="Pulls and pushes cloud-linked projects on a timer when live sync is unavailable. Conflicts pause syncing until resolved."
@@ -623,13 +626,13 @@
           </div>
         {:else if section === "citations"}
           <CitationsSection {fieldClass} />
-        {:else if section === "git"}
-          <GitSection {fieldClass} />
-        {:else if section === "system"}
         {:else if section === "snippets"}
           <SnippetsSection {onsignin} />
         {:else if section === "public-links"}
           <PublicLinksSection {onsignin} />
+        {:else if section === "git"}
+          <GitSection {fieldClass} />
+        {:else if section === "system"}
           <SystemSection />
         {:else if section === "lsp"}
           <SettingsHeader title="Language Server" description="Autocomplete, diagnostics and hover help from tinymist." icon="ph:plugs-connected" />

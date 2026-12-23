@@ -42,6 +42,12 @@ impl SpaceSync<'_> {
         entries
     }
 
+    pub fn entries_inside(&self, folder: &str) -> Vec<LocalEntry> {
+        let mut entries = Vec::new();
+        self.collect_entries(folder, &mut entries);
+        entries
+    }
+
     fn collect_entries(&self, parent: &str, entries: &mut Vec<LocalEntry>) {
         let Ok(full) = self.layout.full(parent) else { return };
         let Ok(children) = std::fs::read_dir(full) else { return };

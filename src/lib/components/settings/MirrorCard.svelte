@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import ExtraSyncFolders from "./ExtraSyncFolders.svelte";
   import SettingsCard from "./SettingsCard.svelte";
   import SettingsRow from "./SettingsRow.svelte";
@@ -16,6 +16,7 @@
   let syncing = $state(false);
   let picking = $state(false);
 
+  const accountKey = $derived(app.account ? `${app.settings?.server_url}#${app.account.email}` : "");
   const status = $derived(draft.status);
   const spinning = $derived(syncing || status?.running === true);
 
@@ -35,8 +36,12 @@
     if (chosen) draft.folder = chosen;
   }
 
+  $effect(() => {
+    const shownAccount = accountKey;
+    untrack(() => draft.showAccount(shownAccount).catch(setError));
+  });
+
   onMount(() => {
-    draft.refresh().catch(setError);
     const stop = onMirrorFinished(() => {
       draft.refresh().catch(setError);
       refreshEntries();
@@ -47,14 +52,14 @@
   });
 </script>
 
-<SettingsCard title="Sync folder">
+<SettingsCard title={app.account ? `Sync folder for ${app.account.email}` : "Sync folder"}>
   <SettingsRow
     label="Keep a folder in sync with Typserif"
-    description="Your documents, projects and drawings are kept in this workspace folder in the same folders as the web drive. Team spaces go in Teams and items shared with you in Shared with me. Renames, moves and deletions are copied both ways. Things deleted on the web go to the hidden .typserif-trash folder here, and things deleted in this app go to the trash on the web. Files renamed or moved in other apps are recognised, and you are asked about files that go missing. Do the same on each device to keep them all in step."
+    description="Each account has its own sync folder, which syncs while you use that account. Your documents, projects and drawings are kept in this workspace folder in the same folders as the web drive. Team spaces go in Teams and items shared with you in Shared with me. Renames, moves and deletions are copied both ways. Things deleted on the web go to the hidden .typserif-trash folder here, and things deleted in this app go to the trash on the web. Files renamed or moved in other apps are recognised, and you are asked about files that go missing. Do the same on each device to keep them all in step."
   >
     <ToggleSwitch label="Keep a folder in sync with Typserif" checked={draft.enabled} disabled={saving || !status || !app.account} onchange={(on) => (draft.enabled = on)} />
   </SettingsRow>
-  <SettingsRow label="Folder" description="Any folder inside the workspace, such as Typserif or Writing/Cloud. It is created when needed." stacked>
+  <SettingsRow label="Folder" description="Any folder inside the workspace, such as Typserif or Writing/Cloud. It is created when needed, and cannot be shared with another account." stacked>
     <div class="flex w-full flex-col gap-1">
       <div class="flex w-full gap-2">
         <input class="field min-w-0 flex-1" disabled={saving} bind:value={draft.folder} placeholder={DEFAULT_MIRROR_FOLDER} />

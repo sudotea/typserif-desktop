@@ -1,18 +1,26 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { mirrorStatus, onMirrorFinished } from "#lib/ts/mirror";
   import { dialogs } from "#lib/ts/page/dialogs.svelte";
   import { app } from "#lib/ts/state.svelte";
 
   let missingCount = $state(0);
 
-  onMount(() => {
+  function countMissing() {
     mirrorStatus().then(
       (status) => (missingCount = status.last_report?.missing.length ?? 0),
       () => {},
     );
-    const stop = onMirrorFinished((report) => (missingCount = report.missing.length));
+  }
+
+  $effect(() => {
+    void app.account;
+    untrack(countMissing);
+  });
+
+  onMount(() => {
+    const stop = onMirrorFinished(countMissing);
     return () => {
       stop.then((unlisten) => unlisten());
     };

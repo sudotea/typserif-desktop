@@ -91,9 +91,12 @@ pub fn create_shortcut(store: &Store, path: String) -> Result<Shortcut, String> 
 #[tauri::command]
 pub fn remove_shortcut(store: State<'_, Store>, id: String) -> Result<(), String> {
     let browse_path = format!("{SHORTCUT_PREFIX}{id}");
-    let extra_folders = store.settings()?.map(|settings| settings.mirror_extra_folders).unwrap_or_default();
+    let extra_folders: Vec<String> = store
+        .settings()?
+        .map(|settings| settings.sync_folders.into_values().flat_map(|folders| folders.extra_folders).collect())
+        .unwrap_or_default();
     if uses_shortcut(&extra_folders, &browse_path) {
-        return Err("This folder is kept in sync. Remove it from the sync folders in Settings, Account first".to_string());
+        return Err("This folder is kept in sync by one of your accounts. Remove it from that account's sync folders in Settings, Account first".to_string());
     }
     store.remove_shortcut(&id)?;
     store.forget_folder_colors(&browse_path)

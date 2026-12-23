@@ -48,7 +48,11 @@ pub fn update_settings(
         settings.workspace_root = root;
     }
     if let Some(url) = server_url {
-        settings.server_url = url.trim_end_matches('/').to_string();
+        let url = url.trim().trim_end_matches('/').to_string();
+        if settings.device_token.is_some() && url != settings.server_url.trim_end_matches('/') {
+            return Err("Sign out before you change the server, or use Add account to sign in to another server".to_string());
+        }
+        settings.server_url = url;
     }
     if let Some(seconds) = autosave_seconds {
         settings.autosave_seconds = seconds;

@@ -1,3 +1,4 @@
+pub mod account_folders;
 pub mod cloud;
 mod discover;
 mod disk_moves;
@@ -11,8 +12,11 @@ mod pass;
 mod reconcile;
 pub mod records;
 mod renames;
+mod separate;
 mod space;
 
+use std::collections::HashMap;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -20,9 +24,10 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::accounts::saved::{in_account, key_of};
 use crate::db::Store;
 use crate::cloud::linked_sync::background::BackgroundSync;
-use crate::drive::workspace::{load_settings, save_settings};
+use crate::drive::workspace::{load_settings, save_settings, workspace_root, Settings};
 use extra_folders::ExtraFolder;
 use missing::MissingAnswer;
 use space::MirrorReport;
@@ -34,7 +39,14 @@ const FINISHED_EVENT: &str = "mirror://finished";
 #[derive(Default)]
 pub struct MirrorState {
     running: AtomicBool,
-    last: Mutex<Option<(String, MirrorReport)>>,
+    last: Mutex<HashMap<String, (String, MirrorReport)>>,
+}
+
+impl MirrorState {
+    fn last_for(&self, settings: &Settings) -> Option<(String, MirrorReport)> {
+        let account_key = key_of(settings)?;
+        self.last.lock().ok()?.get(&account_key).cloned()
+    }
 }
 
 #[derive(Serialize)]
@@ -60,17 +72,19 @@ fn checked_folder(folder: &str) -> Result<String, String> {
 fn run_once(app: &AppHandle) -> Result<Option<MirrorReport>, String> {
     let store = app.state::<Store>();
     let settings = load_settings(app, &store)?;
-    let (Some(folder), Some(token)) = (settings.mirror_folder.clone(), settings.device_token.clone()) else {
+    let folders = account_folders::active(&settings);
+    let (Some(account_key), Some(folder), Some(token)) = (key_of(&settings), folders.folder, settings.device_token.clone()) else {
         return Ok(None);
     };
     let state = app.state::<MirrorState>();
     if state.running.swap(true, Ordering::SeqCst) {
         return Ok(None);
     }
-    let extras = extra_folders::load(app, &store, &settings.mirror_extra_folders);
-    let report = pass::run(app, &store, &settings.server_url, &token, &folder, &extras);
+    let extras = extra_folders::load(app, &store, &folders.extra_folders);
+    let others = account_folders::of_other_accounts(app, &store, &settings, &account_key);
+    let report = in_account(&account_key, || pass::run(app, &store, &settings.server_url, &token, &folder, &extras, &others));
     if let Ok(mut last) = state.last.lock() {
-        *last = Some((chrono::Utc::now().to_rfc3339(), report.clone()));
+        last.insert(account_key, (chrono::Utc::now().to_rfc3339(), report.clone()));
     }
     state.running.store(false, Ordering::SeqCst);
     let _ = app.emit(FINISHED_EVENT, &report);
@@ -91,10 +105,11 @@ pub fn start(app: &AppHandle) {
 #[tauri::command]
 pub fn mirror_status(app: AppHandle, store: State<'_, Store>, state: State<'_, MirrorState>) -> Result<MirrorStatus, String> {
     let settings = load_settings(&app, &store)?;
-    let last = state.last.lock().ok().and_then(|last| last.clone());
+    let last = state.last_for(&settings);
+    let folders = account_folders::active(&settings);
     Ok(MirrorStatus {
-        extra_folders: extra_folders::load(&app, &store, &settings.mirror_extra_folders),
-        folder: settings.mirror_folder,
+        extra_folders: extra_folders::load(&app, &store, &folders.extra_folders),
+        folder: folders.folder,
         running: state.running.load(Ordering::SeqCst),
         last_run_at: last.as_ref().map(|(at, _)| at.clone()),
         last_report: last.map(|(_, report)| report),
@@ -118,16 +133,24 @@ pub fn set_mirror_folder(app: AppHandle, store: State<'_, Store>, folder: Option
         Some(folder) => Some(checked_folder(&folder)?),
         None => None,
     };
+    let mut folders = account_folders::active(&settings);
     if let Some(folder) = folder.as_deref() {
-        extra_folders::check_main_folder(&app, &store, folder, &settings.mirror_extra_folders)?;
+        extra_folders::check_main_folder(&app, &store, folder, &folders.extra_folders)?;
+        let main = extra_folders::real_path(&extra_folders::real_path(&workspace_root(&app, &store)?).join(folder));
+        account_folders::claim(&app, &store, &mut settings, &main)?;
+        for extra in extra_folders::load(&app, &store, &folders.extra_folders) {
+            account_folders::claim(&app, &store, &mut settings, &extra_folders::real_path(Path::new(&extra.location)))?;
+        }
     }
-    if let (Some(from), Some(to)) = (settings.mirror_folder.as_deref(), folder.as_deref()) {
+    if let (Some(from), Some(to)) = (folders.folder.as_deref(), folder.as_deref()) {
         if from != to {
             while_paused(&app, || folder_change::move_sync_folder(&app, &store, from, to))?;
         }
     }
-    settings.mirror_folder = folder;
-    if settings.mirror_folder.is_some() && !settings.background_sync {
+    let is_on = folder.is_some();
+    folders.folder = folder;
+    account_folders::set_active(&mut settings, folders)?;
+    if is_on && !settings.background_sync {
         settings.background_sync = true;
         app.state::<BackgroundSync>().set_enabled(&app, true);
     }
@@ -146,7 +169,7 @@ pub fn remove_extra_sync_folder(app: AppHandle, store: State<'_, Store>, path: S
 
 #[tauri::command(async)]
 pub fn answer_missing_items(app: AppHandle, store: State<'_, Store>, state: State<'_, MirrorState>, answers: Vec<MissingAnswer>) -> Result<(), String> {
-    let asked = state.last.lock().ok().and_then(|last| last.clone()).map(|(_, report)| report.missing).unwrap_or_default();
+    let asked = state.last_for(&load_settings(&app, &store)?).map(|(_, report)| report.missing).unwrap_or_default();
     while_paused(&app, || missing::apply_answers(&app, &store, &asked, &answers))
 }
 

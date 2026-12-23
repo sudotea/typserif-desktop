@@ -26,6 +26,11 @@ export async function refreshUnread() {
   } catch {}
 }
 
+export function forgetNotifications() {
+  notificationsStore.set([]);
+  unreadNotificationsStore.set(0);
+}
+
 export async function loadNotifications() {
   try {
     const list = await reviewRequest<{ items: NotificationItem[]; unread: number }>("GET", "/notifications");

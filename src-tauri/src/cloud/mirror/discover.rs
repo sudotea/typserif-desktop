@@ -115,7 +115,8 @@ impl SpaceSync<'_> {
                 let document = sync::pull_document(self.cloud.server_url, self.cloud.token, &item.id)?;
                 let name = document_file_name(&safe_name(&document.title), &document.language);
                 let wanted = join_path(parent, &name);
-                let same_text = layout.full(&wanted).ok().and_then(|full| std::fs::read_to_string(full).ok()).is_some_and(|text| text == document.content);
+                let is_free = !layout.store.linked_to_any_account(&wanted)?;
+                let same_text = is_free && layout.full(&wanted).ok().and_then(|full| std::fs::read_to_string(full).ok()).is_some_and(|text| text == document.content);
                 let path = if same_text { wanted } else { layout.free_path(parent, &name)? };
                 write_linked_document(layout.app, layout.store, &path, &document)?;
                 path
@@ -191,6 +192,9 @@ impl SpaceSync<'_> {
             let Some(kind) = self.local_kind(&path, &entry.path()) else { continue };
             if kind == Kind::Folder {
                 if self.is_in_extra(&path) && !self.holds_items_on_disk(&path) {
+                    continue;
+                }
+                if self.is_only_for_other_accounts(&path) {
                     continue;
                 }
                 if self.waits_for_answer(kind, &path) {

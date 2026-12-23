@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 use tauri::{AppHandle, Manager};
 
+use crate::cloud::mirror::account_folders::SyncFolders;
 use crate::db::Store;
 use walkdir::{DirEntry, WalkDir};
 
@@ -81,6 +82,8 @@ pub struct Settings {
     pub mirror_folder: Option<String>,
     #[serde(default)]
     pub mirror_extra_folders: Vec<String>,
+    #[serde(default)]
+    pub sync_folders: BTreeMap<String, SyncFolders>,
     #[serde(default = "turned_on")]
     pub quick_capture: bool,
     #[serde(default = "turned_on")]
@@ -113,6 +116,7 @@ impl Settings {
             saved_accounts: Vec::new(),
             mirror_folder: None,
             mirror_extra_folders: Vec::new(),
+            sync_folders: BTreeMap::new(),
             quick_capture: true,
             check_for_updates: true,
             restarted_by_update: false,

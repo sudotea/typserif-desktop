@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::AppHandle;
 
+use super::account_folders;
 use super::layout::{is_inside, safe_name, SHARED_FOLDER, TEAMS_FOLDER};
 use super::pass::PERSONAL_SPACE;
 use super::records::{self, Kind};
@@ -48,11 +49,11 @@ pub fn load(app: &AppHandle, store: &Store, paths: &[String]) -> Vec<ExtraFolder
         .collect()
 }
 
-fn real_path(path: &Path) -> PathBuf {
+pub fn real_path(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-fn overlaps(first: &Path, second: &Path) -> bool {
+pub fn overlaps(first: &Path, second: &Path) -> bool {
     first.starts_with(second) || second.starts_with(first)
 }
 
@@ -105,7 +106,8 @@ fn app_path(app: &AppHandle, store: &Store, picked: &str, folder: &Path) -> Resu
 
 pub fn add(app: &AppHandle, store: &Store, picked: &str) -> Result<(), String> {
     let mut settings = load_settings(app, store)?;
-    let main_folder = settings.mirror_folder.clone().ok_or("Turn on the sync folder first")?;
+    let mut folders = account_folders::active(&settings);
+    let main_folder = folders.folder.clone().ok_or("Turn on the sync folder first")?;
     let folder = real_path(Path::new(picked));
     if !folder.is_dir() {
         return Err(format!("'{picked}' is not a folder"));
@@ -117,20 +119,24 @@ pub fn add(app: &AppHandle, store: &Store, picked: &str) -> Result<(), String> {
     if overlaps(&folder, &main) {
         return Err(format!("'{picked}' and the main sync folder are the same or inside each other"));
     }
-    let extras = load(app, store, &settings.mirror_extra_folders);
+    let extras = load(app, store, &folders.extra_folders);
     check_no_overlap(&folder, &extras)?;
+    account_folders::claim(app, store, &mut settings, &folder)?;
     check_name(app, store, &folder_name(Path::new(picked)), &extras)?;
 
-    settings.mirror_extra_folders.push(app_path(app, store, picked, &folder)?);
+    folders.extra_folders.push(app_path(app, store, picked, &folder)?);
+    account_folders::set_active(&mut settings, folders)?;
     save_settings(store, &settings)
 }
 
 pub fn remove(app: &AppHandle, store: &Store, path: &str) -> Result<(), String> {
     let mut settings = load_settings(app, store)?;
-    if !settings.mirror_extra_folders.iter().any(|extra| extra == path) {
+    let mut folders = account_folders::active(&settings);
+    if !folders.extra_folders.iter().any(|extra| extra == path) {
         return Ok(());
     }
-    settings.mirror_extra_folders.retain(|extra| extra != path);
+    folders.extra_folders.retain(|extra| extra != path);
+    account_folders::set_active(&mut settings, folders)?;
     save_settings(store, &settings)?;
     records::forget_inside(store, path)?;
     store.unlink_tracked_paths(path)
