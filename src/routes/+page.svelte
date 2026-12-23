@@ -44,8 +44,8 @@
   import DropOverlay from "#lib/components/page/DropOverlay.svelte";
   import EditorSidebar from "#lib/components/page/EditorSidebar.svelte";
   import EntryDialogs from "#lib/components/page/EntryDialogs.svelte";
-  import TargetDialogs from "#lib/components/page/TargetDialogs.svelte";
   import TeamDialogs from "#lib/components/page/TeamDialogs.svelte";
+  import TargetDialogs from "#lib/components/page/TargetDialogs.svelte";
   import FileSwitcher from "#lib/components/palette/FileSwitcher.svelte";
   import FindInFiles from "#lib/components/palette/FindInFiles.svelte";
   import ReviewBar from "#lib/components/review/ReviewBar.svelte";
@@ -60,6 +60,9 @@
   import FileViewerOverlay from "#lib/components/viewer/FileViewerOverlay.svelte";
   import ImageView from "#lib/components/viewer/ImageView.svelte";
   import PdfView from "#lib/components/viewer/PdfView.svelte";
+  import LabelRenameDialog from "#lib/components/editor/LabelRenameDialog.svelte";
+  import { LabelTools } from "#lib/ts/editor/labels/label-tools.svelte";
+  import { labelSource } from "#lib/ts/page/label-source";
   import { editorTabs } from "#lib/ts/editor/tabs.svelte";
   import { close, dialogs } from "#lib/ts/page/dialogs.svelte";
   import { previewMode, splitRatio, type PreviewMode } from "#lib/ts/preview-mode.svelte";
@@ -124,7 +127,8 @@
   );
   const fileKind = $derived(editorFileKind(app.activePath ?? ""));
   const codeVisible = $derived(!typingInPreview || typing.popup !== null);
-  const editorExtensions = [reviewExtensions(), cursorClickSync(syncPreviewToCursor), caretFollower(followCaret), previewTypingKeys((view, direction, extend) => typing.moveVertically(view, direction, extend))];
+  const labelTools = new LabelTools(labelSource(() => editorView, (place) => void revealPlace(place.path, place.offset)));
+  const editorExtensions = [labelTools.extension, reviewExtensions(), cursorClickSync(syncPreviewToCursor), caretFollower(followCaret), previewTypingKeys((view, direction, extend) => typing.moveVertically(view, direction, extend))];
   const pageMarks = new PageMarks();
   const commentOnSelection = $derived(
     $reviewSessionStore && $reviewSessionStore.role !== "viewer" ? () => startCommentOnSelection(editorView, $reviewSessionStore?.text ?? null) : null,
@@ -328,11 +332,11 @@
         openCitations: () => (dialogs.current = { kind: "citations" }),
         openGit,
         openPageSettings: () => (dialogs.current = { kind: "page-settings" }),
+        openFileHistory: () => (dialogs.current = { kind: "file-history" }),
+        openBatchExport: () => (dialogs.current = { kind: "batch-export" }),
         present: () => (presentationLayout = "audience"),
         openSpeakerView: () => (presentationLayout = "speaker"),
       }),
-        openFileHistory: () => (dialogs.current = { kind: "file-history" }),
-        openBatchExport: () => (dialogs.current = { kind: "batch-export" }),
     );
 
     return () => {
@@ -383,15 +387,15 @@
           <ReferencesView />
         {:else if app.scope === "fonts"}
           <FontsView />
+        {:else if app.scope === "recent" && app.account}
+          {#key app.account.user_id}
+            <RecentView oncloneproject={(id, name) => (dialogs.current = { kind: "clone-cloud-project", id, name })} />
+          {/key}
         {:else if app.scope === "trash" && app.account}
           <TrashView />
         {:else if app.scope === "templates"}
           <TemplatesView oncreate={createTemplateEntry} />
         {:else}
-        {:else if app.scope === "recent" && app.account}
-          {#key app.account.user_id}
-            <RecentView oncloneproject={(id, name) => (dialogs.current = { kind: "clone-cloud-project", id, name })} />
-          {/key}
           <CloudView
             ondownloaddocument={(documentId, title) =>
               downloadDocument(documentId, title)}
@@ -474,12 +478,12 @@
                 {#if app.dirty}
                   <span class="chip h-5 bg-[var(--color-surface-sunken)] px-1.5 text-[10px] text-[var(--color-ink-muted)]">Edited</span>
                 {/if}
-                <ReviewBar />
-                {#if $editorSettingsStore.writingGoals && (fileKind === "typst" || fileKind === "latex")}
-                  <span class="flex-1"></span>
                 <button class="icon-btn icon-btn-sm" title="History on this device" aria-label="History on this device" onclick={() => (dialogs.current = { kind: "file-history" })}>
                   <Icon icon="ph:clock-counter-clockwise" class="text-sm" />
                 </button>
+                <ReviewBar />
+                {#if $editorSettingsStore.writingGoals && (fileKind === "typst" || fileKind === "latex")}
+                  <span class="flex-1"></span>
                   <WritingGoal goalKey={`${app.target?.path}/${app.activePath}`} words={app.compiled?.stats.words ?? 0} />
                 {/if}
               </div>
@@ -596,13 +600,17 @@
     commands={app.view === "editor" && editorView ? { fileKind, context: { commentMarker: commentMarkerFor(fileKind) } } : null}
     view={editorView}
     onopen={openFile}
+    onreveal={revealPlace}
     onclose={close}
   />
 {:else if dialogs.current.kind === "find-in-files" && app.target}
   <FindInFiles targetPath={app.target.path} onreveal={(match) => revealPlace(match.file, match.offset)} onclose={close} />
-    onreveal={revealPlace}
 {:else if dialogs.current.kind === "shortcuts"}
   <ShortcutsPanel onclose={close} oncustomize={() => (dialogs.current = { kind: "settings", section: "hotkeys" })} />
+{/if}
+
+{#if labelTools.renaming}
+  <LabelRenameDialog tools={labelTools} label={labelTools.renaming} />
 {/if}
 
 {#if presentationLayout && app.compiled}
@@ -635,6 +643,6 @@
 <Toasts />
 <EntryDialogs />
 <CloudDialogs />
+<TeamDialogs />
 <TargetDialogs view={editorView} />
 <AppDialogs />
-<TeamDialogs />
