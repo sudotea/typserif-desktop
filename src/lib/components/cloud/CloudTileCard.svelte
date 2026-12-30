@@ -26,6 +26,16 @@
   const dateLabel = $derived(
     `${isDocument ? "Edited" : "Uploaded"} ${formatShortDate(entry.modified)}`,
   );
+  const detailLabel = $derived.by(() => {
+    const parts = entry.kind === "drawing" ? ["Drawing", dateLabel] : [dateLabel];
+    if (isDocument && !["Document", "Drawing"].includes(entry.detail)) parts.push(entry.detail);
+    return parts.join(" · ");
+  });
+  const detailIcon = $derived.by(() => {
+    if (entry.kind === "drawing") return "mdi:draw";
+    if (isDocument) return "mdi:clock-outline";
+    return isFontName(entry.name) ? "mdi:format-font" : "mdi:image-outline";
+  });
 
   function openMenuFromButton(event: MouseEvent) {
     event.stopPropagation();
@@ -60,9 +70,11 @@
       {loadImage}
       name={entry.name}
       fallbackIcon={placeholderIcon}
-      fallbackClass={isDocument
-        ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
-        : "bg-[var(--color-success)]/12 text-[var(--color-success)]"}
+      fallbackClass={entry.kind === "drawing"
+        ? "bg-orange-500/12 text-orange-500"
+        : isDocument
+          ? "bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+          : "bg-[var(--color-success)]/12 text-[var(--color-success)]"}
     />
     {#if entry.syncState}
       <span class="absolute left-2 top-2">
@@ -79,7 +91,7 @@
       <h3 class="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--color-ink)]" title={entry.name}>{entry.name}</h3>
       <button
         class="icon-btn shrink-0"
-        aria-label="{isDocument ? 'Document' : 'File'} actions"
+        aria-label="{entry.kind === 'drawing' ? 'Drawing' : isDocument ? 'Document' : 'File'} actions"
         onclick={openMenuFromButton}
         onkeydown={(event) => event.stopPropagation()}
       >
@@ -87,8 +99,8 @@
       </button>
     </div>
     <div class="flex h-6 items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
-      <Icon icon={isDocument ? "mdi:clock-outline" : isFontName(entry.name) ? "mdi:format-font" : "mdi:image-outline"} class="shrink-0 text-sm" />
-      <span class="min-w-0 flex-1 truncate">{dateLabel}{entry.detail !== "Document" && isDocument ? ` · ${entry.detail}` : ""}</span>
+      <Icon icon={detailIcon} class="shrink-0 text-sm {entry.kind === 'drawing' ? 'text-orange-500' : ''}" />
+      <span class="min-w-0 flex-1 truncate">{detailLabel}</span>
     </div>
     <TagChips kind={entry.kind === "drawing" ? "document" : entry.kind} id={entry.id} />
   </div>

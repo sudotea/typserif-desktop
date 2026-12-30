@@ -26,8 +26,7 @@
 
   const loadImage = $derived(localCardImages(entry.path));
 
-  const details = $derived.by(() => {
-    if (location) return location;
+  const statusLabel = $derived.by(() => {
     if (entry.cloud_linked) {
       return entry.sync_state === "pending" ? "Not synced" : `Synced ${relativeTime(entry.last_synced_at)}`;
     }
@@ -35,8 +34,11 @@
     return entry.modified ? `Edited ${formatDate(entry.modified)} · ${size}` : size;
   });
 
+  const details = $derived(location || (entry.kind === "drawing" ? `Drawing · ${statusLabel}` : statusLabel));
+
   const detailIcon = $derived.by(() => {
     if (location) return { icon: "mdi:folder-outline", color: "" };
+    if (entry.kind === "drawing") return { icon: "mdi:draw", color: "text-orange-500" };
     if (!entry.cloud_linked) return { icon: "mdi:clock-outline", color: "" };
     return entry.sync_state === "pending"
       ? { icon: "mdi:cloud-upload", color: "text-[var(--color-accent)]" }

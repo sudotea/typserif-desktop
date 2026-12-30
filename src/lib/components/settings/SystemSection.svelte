@@ -40,7 +40,7 @@
       <SettingsRow label="Keep running in the tray" description="Closing the window hides it, so cloud sync keeps running. Quit from the tray icon.">
         <ToggleSwitch label="Keep running in the tray" checked={options.keep_in_tray} onchange={(value) => change(setKeepInTray(value))} />
       </SettingsRow>
-      <SettingsRow label="Minimize instead of closing" description="Closing the window minimizes it to the taskbar. Close it again from the taskbar to quit. The tray option above wins when both are on.">
+      <SettingsRow label="Minimize instead of closing" description="Close it again from the taskbar to quit.">
         <ToggleSwitch label="Minimize instead of closing" checked={options.minimize_on_close} onchange={(value) => change(setMinimizeOnClose(value))} />
       </SettingsRow>
       <SettingsRow label="Quick note shortcut" description="Press Ctrl+Alt+N (Cmd+Option+N on a Mac) anywhere to write a quick note. The tray menu has Quick note too.">

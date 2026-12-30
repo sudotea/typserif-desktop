@@ -22,14 +22,14 @@
 </script>
 
 <SettingsCard title="Backup">
-  <SettingsRow label="Back up everything to a ZIP" description="The workspace folder, the fonts and the reference library on this device. Settings and sign-in keys are left out.">
+  <SettingsRow label="Back up everything to a ZIP" description="Your files, fonts and references on this device.">
     <button class="btn btn-secondary" disabled={busy} onclick={backUp}>
       <Icon icon={busy ? "ph:circle-notch" : "ph:archive"} class={busy ? "animate-spin" : ""} />
       {busy ? "Backing up..." : "Back up..."}
     </button>
   </SettingsRow>
   {#if app.account}
-    <SettingsRow label="Include Typserif" description="Also download every document, project and drawing in your account and your teams into the ZIP. This can take a while.">
+    <SettingsRow label="Include Typserif" description="Adds everything in your account and teams. This can take a while.">
       <ToggleSwitch label="Include Typserif" checked={includeCloud} disabled={busy} onchange={(value) => (includeCloud = value)} />
     </SettingsRow>
   {/if}

@@ -40,7 +40,7 @@
     </SettingsRow>
     <SettingsRow
       label="Autosave"
-      description="Saves the open file after you stop typing. Cloud-linked files always save every few seconds because they sync live."
+      description="Saves after you stop typing. Cloud files always save."
     >
       <select class={fieldClass} bind:value={general.values.autosave_seconds}>
         {#each autosaveOptions as option}

@@ -57,7 +57,7 @@
 
 <SettingsHeader
   title="Git"
-  description="Link projects to a folder in a Git repository, then pull and push changes. A saved account is used for every link to its server that has no token of its own."
+  description="Accounts used to pull and push linked projects."
   icon="ph:git-branch"
 />
 <div class="flex flex-col gap-4">

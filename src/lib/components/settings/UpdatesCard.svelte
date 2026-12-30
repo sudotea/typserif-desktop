@@ -41,7 +41,7 @@
       <button class="btn btn-secondary h-8" disabled={updates.busy} onclick={() => updates.check()}>{updates.step === "checking" ? "Checking..." : "Check for updates"}</button>
     {/if}
   </SettingsRow>
-  <SettingsRow label="Check automatically" description="Looks for a new version on GitHub when the app starts and every 6 hours. Nothing is installed until you choose to.">
+  <SettingsRow label="Check automatically" description="Looks for new versions on GitHub every 6 hours.">
     <ToggleSwitch label="Check for updates automatically" checked={checksAutomatically} onchange={changeAutomaticChecks} />
   </SettingsRow>
 </SettingsCard>

@@ -91,7 +91,7 @@
   <SettingsCard title={app.account ? `Sync for ${app.account.email}` : "Sync"}>
     <SettingsRow
       label="Automatic sync"
-      description="Pulls and pushes cloud-linked projects on a timer when live sync is unavailable. Conflicts pause syncing until resolved."
+      description="Syncs linked projects on a timer when live sync is unavailable."
     >
       <select class={fieldClass} bind:value={general.values.sync_seconds}>
         {#each syncOptions as option}
@@ -101,7 +101,7 @@
     </SettingsRow>
     <SettingsRow
       label="Sync changes from other apps"
-      description="Watches every cloud-linked project and document while the app is running. Files deleted outside the app stay in the cloud until you open and sync the project."
+      description="Syncs linked items while the app is running."
     >
       <ToggleSwitch label="Sync changes from other apps" checked={general.values.background_sync} onchange={(value) => (general.values.background_sync = value)} />
     </SettingsRow>

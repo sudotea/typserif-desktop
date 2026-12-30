@@ -14,7 +14,7 @@
 
 <SettingsRow
   label="More folders"
-  description="Folders anywhere on this computer. Each one becomes a folder with the same name in your drive. If you remove one here, its files stay where they are and the web copy is downloaded into the main sync folder."
+  description="Sync folders from anywhere on this computer."
   stacked
 >
   <div class="flex w-full flex-col gap-2">

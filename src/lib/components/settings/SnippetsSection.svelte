@@ -71,7 +71,7 @@
 
 <SettingsHeader
   title="Snippets"
-  description="Text you use often. Type / in the editor and pick one, or type its shortcut. Team snippets are shared with everyone in the team."
+  description="Text you use often. Type / in the editor to insert it."
   icon="ph:text-aa"
 />
 

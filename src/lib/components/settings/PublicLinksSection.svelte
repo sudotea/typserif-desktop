@@ -57,7 +57,7 @@
 
 <SettingsHeader
   title="Public links"
-  description="Public addresses that always show the latest version of a document or project. Create them from the Share window on the web."
+  description="Links that always show the latest version of an item."
   icon="ph:globe"
 />
 
