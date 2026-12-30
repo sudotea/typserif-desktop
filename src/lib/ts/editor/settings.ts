@@ -20,6 +20,7 @@ export interface EditorSettings {
   indentSize: number;
   autoCloseBrackets: boolean;
   slashCommands: boolean;
+  formattedPaste: boolean;
   writingGoals: boolean;
   formatOnSave: boolean;
   grammarCheck: boolean;
@@ -79,6 +80,7 @@ export const defaultEditorSettings: EditorSettings = {
   indentSize: 2,
   autoCloseBrackets: true,
   slashCommands: true,
+  formattedPaste: true,
   writingGoals: false,
   formatOnSave: false,
   grammarCheck: false,

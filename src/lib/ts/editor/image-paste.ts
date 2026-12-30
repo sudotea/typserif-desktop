@@ -2,6 +2,7 @@ import { EditorView } from "@codemirror/view";
 import * as api from "#lib/ts/api";
 import { app, refreshTarget, setError } from "#lib/ts/state.svelte";
 import type { EditorFileKind } from "./file-kind";
+import { formattedBlocks } from "./formatted-paste/clipboard";
 import { markdownImage } from "./markdown-image";
 
 const UPLOADING_TEXT = "Adding image...";
@@ -63,7 +64,7 @@ export function imagePaste(kind: EditorFileKind) {
   return EditorView.domEventHandlers({
     paste(event, view) {
       const files = imageFiles(event.clipboardData?.files);
-      if (files.length === 0 || view.state.readOnly) return false;
+      if (files.length === 0 || view.state.readOnly || formattedBlocks(event.clipboardData)) return false;
       event.preventDefault();
       const selection = view.state.selection.main;
       if (!selection.empty) view.dispatch({ changes: { from: selection.from, to: selection.to } });

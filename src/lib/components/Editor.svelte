@@ -34,6 +34,7 @@
   import { app } from "#lib/ts/state.svelte";
   import { slashCommands } from "#lib/ts/editor/slash/slash-extension";
   import { keybindModeExtension } from "#lib/ts/editor/keybind-mode";
+  import { formattedPaste } from "#lib/ts/editor/formatted-paste/paste-extension";
   import { imagePaste } from "#lib/ts/editor/image-paste";
   import { loadSnippets, snippetCompletions } from "#lib/ts/editor/snippets";
   import { editorFileKind, commentMarkerFor, dataFileLanguage } from "#lib/ts/editor/file-kind";
@@ -164,6 +165,7 @@
       collabSlot.of([]),
       extraSlot.of([]),
       slashSlot.of([]),
+      formattedPaste(fileKind),
       imagePaste(fileKind),
       ...searchExtensions(),
       autocompletion({

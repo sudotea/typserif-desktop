@@ -97,8 +97,11 @@
     <SettingsRow label="Slash commands" description="Open the command list when you type / at the start of a line or after a space.">
       <ToggleSwitch label="Slash commands" checked={$editorSettingsStore.slashCommands} onchange={(checked) => updateEditorSettings({ slashCommands: checked })} />
     </SettingsRow>
+    <SettingsRow label="Paste formatting" description={platformKeys("Turns pasted tables, links and formatted text into code. Ctrl+Shift+V pastes plain text.")}>
+      <ToggleSwitch label="Paste formatting" checked={$editorSettingsStore.formattedPaste} onchange={(checked) => updateEditorSettings({ formattedPaste: checked })} />
+    </SettingsRow>
     {#if $grammarAvailableStore}
-      <SettingsRow label="Check grammar and style" description="Underlines grammar, punctuation and style mistakes, checked by your Typserif server. Hover over a mark for fixes.">
+      <SettingsRow label="Check grammar and style" description="Underlines mistakes found by your Typserif server.">
         <ToggleSwitch label="Check grammar and style" checked={$editorSettingsStore.grammarCheck} onchange={(checked) => updateEditorSettings({ grammarCheck: checked })} />
       </SettingsRow>
     {/if}
