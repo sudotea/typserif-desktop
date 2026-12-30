@@ -8,6 +8,7 @@ pub mod file_history;
 mod file_listing;
 pub mod file_history_commands;
 pub mod find_in_files;
+pub mod folder_project;
 pub mod image_picker;
 mod newest_change;
 pub mod project_files;

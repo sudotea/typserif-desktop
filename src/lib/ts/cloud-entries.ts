@@ -58,6 +58,7 @@ export interface CloudHandlers {
   deleteProject: (projectId: string) => void;
   publishProject: (projectId: string, name: string) => void;
   renameFolder: (folder: CloudFolder) => void;
+  turnFolderIntoProject: (folder: CloudFolder) => void;
   deleteFolder: (folder: CloudFolder) => void;
   setFolderColor: (folder: CloudFolder, color: string | null) => void;
   downloadFile: (fileId: string, name: string) => void;
@@ -156,6 +157,7 @@ export function folderEntry(folder: CloudFolder, handlers: CloudHandlers): Cloud
       ...(handlers.canChangeSpace()
         ? [
             { label: "Rename", icon: "mdi:pencil-outline", color: "text-yellow-500", run: () => handlers.renameFolder(folder) },
+            { label: "Turn into a project", icon: "mdi:folder-star", color: "text-indigo-500", run: () => handlers.turnFolderIntoProject(folder) },
             shareAction({ kind: "folder", id: folder.id, name: folder.name }, handlers),
             { label: "Delete", icon: "mdi:trash-can-outline", danger: true, run: () => handlers.deleteFolder(folder) },
           ]

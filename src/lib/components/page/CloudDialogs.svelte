@@ -17,6 +17,7 @@
     renameCloudFile,
     renameCloudFolder,
     renameCloudItem,
+    turnCloudFolderIntoProject,
   } from "#lib/ts/page/cloud-actions";
 
   const dialog = $derived(dialogs.current);
@@ -76,6 +77,15 @@
     title="Delete cloud folder"
     message="'{target.folder.name}' will be permanently removed from Typserif. It must be empty first."
     onconfirm={() => deleteCloudFolder(target.folder)}
+    onclose={close}
+  />
+{:else if dialog.kind === "turn-cloud-folder-into-project"}
+  {const target = $derived(dialog)}
+  <ConfirmModal
+    title="Turn into a project"
+    message="The files in '{target.folder.name}' are copied to a new project and the folder goes to the trash. Comments, version history and public links are not copied."
+    confirmLabel="Turn into a project"
+    onconfirm={() => turnCloudFolderIntoProject(target.folder)}
     onclose={close}
   />
 {:else if dialog.kind === "delete-cloud-project"}

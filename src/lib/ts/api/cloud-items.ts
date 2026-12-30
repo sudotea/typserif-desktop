@@ -58,6 +58,15 @@ export const cloudMoveFolder = (folderId: string, parentId: string | null) =>
 export const cloudDeleteFolder = (folderId: string) =>
   invoke<void>("cloud_delete_folder", { folderId });
 
+export interface ConvertedFolder {
+  id: string;
+  name: string;
+  folder_kept: boolean;
+}
+
+export const cloudTurnFolderIntoProject = (folderId: string) =>
+  invoke<ConvertedFolder>("cloud_turn_folder_into_project", { folderId });
+
 export const cloudSetFolderColor = (folderId: string, color: string | null) =>
   invoke<string | null>("cloud_set_folder_color", { folderId, color });
 

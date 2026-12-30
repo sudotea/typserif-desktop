@@ -1,7 +1,7 @@
 import * as api from "../api";
 import { app } from "./app.svelte";
 
-export type ServerFeature = "drawings" | "references" | "fonts" | "renames" | "drawing-scenes" | "file-replace" | "teams" | "content-tools";
+export type ServerFeature = "drawings" | "references" | "fonts" | "renames" | "drawing-scenes" | "file-replace" | "teams" | "content-tools" | "folder-projects" | "theme-upload";
 
 export function serverHas(feature: ServerFeature) {
   return app.account !== null && app.serverFeatures.includes(feature);

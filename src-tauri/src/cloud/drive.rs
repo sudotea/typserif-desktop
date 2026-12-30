@@ -66,6 +66,12 @@ pub fn cloud_set_folder_color(
 }
 
 #[tauri::command(async)]
+pub fn cloud_turn_folder_into_project(app: AppHandle, store: State<'_, Store>, folder_id: String) -> Result<sync::ConvertedFolder, String> {
+    let (server_url, token) = cloud_credentials(&app, &store)?;
+    sync::turn_folder_into_project(&server_url, &token, &folder_id)
+}
+
+#[tauri::command(async)]
 pub fn cloud_delete_folder(
     app: AppHandle,
     store: State<'_, Store>,

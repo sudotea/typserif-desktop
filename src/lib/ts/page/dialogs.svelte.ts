@@ -8,14 +8,15 @@ export type Dialog =
   | { kind: "new-project" }
   | { kind: "install-local-package"; entry: BrowseEntry }
   | { kind: "git"; path: string }
-  | { kind: "import-git" }
+  | { kind: "import-git"; cloud: boolean }
   | { kind: "new-folder" }
   | { kind: "new-document" }
-  | { kind: "new-markdown" }
+  | { kind: "new-markdown"; cloud: boolean }
   | { kind: "new-drawing"; cloud: boolean }
-  | { kind: "import-document" }
+  | { kind: "import-document"; cloud: boolean }
   | { kind: "rename-entry"; entry: BrowseEntry }
   | { kind: "delete-entry"; entry: BrowseEntry }
+  | { kind: "turn-into-project"; entry: BrowseEntry }
   | { kind: "link-entry"; entry: BrowseEntry }
   | { kind: "save-document-to-cloud"; entry: BrowseEntry }
   | { kind: "new-cloud-project" }
@@ -24,6 +25,7 @@ export type Dialog =
   | { kind: "rename-cloud-folder"; folder: CloudFolder }
   | { kind: "rename-cloud-item"; item: RenamableItem }
   | { kind: "delete-cloud-folder"; folder: CloudFolder }
+  | { kind: "turn-cloud-folder-into-project"; folder: CloudFolder }
   | { kind: "delete-cloud-project"; id: string }
   | { kind: "delete-cloud-document"; id: string }
   | { kind: "publish-cloud-project"; id: string; name: string }

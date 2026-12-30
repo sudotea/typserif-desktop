@@ -82,6 +82,17 @@ export const createFromTemplate = (
     request: { namespace: template.namespace ?? null, name: template.name, version: template.version, title, parent, authors, kind: kind ?? null },
   });
 
+export const createCloudFromTemplate = (
+  template: UniverseTemplate,
+  title: string,
+  folderId: string | null,
+  authors: TemplateAuthor[],
+  kind?: CreatedKind,
+) =>
+  invoke<{ id: string; kind: CreatedKind; authors_filled: boolean | null }>("cloud_create_from_template", {
+    request: { namespace: template.namespace ?? null, name: template.name, version: template.version, title, folder_id: folderId, authors, kind: kind ?? null },
+  });
+
 export function universeUrl(template: UniverseTemplate) {
   return `https://typst.app/universe/package/${encodeURIComponent(template.name)}`;
 }

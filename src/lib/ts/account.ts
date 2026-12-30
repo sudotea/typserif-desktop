@@ -6,6 +6,7 @@ import { closeDrawing } from "#lib/ts/drawing/open.svelte";
 import { closeFilePage } from "#lib/ts/file-page.svelte";
 import { forgetNotifications, refreshUnread } from "#lib/ts/notifications";
 import { closePdfPage } from "#lib/ts/pdf-page.svelte";
+import { deviceThemes } from "#lib/ts/custom-themes";
 import { app, closeTarget, refreshAccount, refreshCloud, refreshEntries, restartAutoSync, setError, setStatus, updateCustomThemes } from "#lib/ts/state.svelte";
 import { forgetTags } from "#lib/ts/tags";
 
@@ -33,7 +34,7 @@ export async function signOut() {
     forgetAccountData();
     leaveAccountLook();
     await clearCloudSpaces();
-    updateCustomThemes([]);
+    updateCustomThemes(deviceThemes());
     app.scope = "local";
     app.settings = await api.getSettings();
   } catch (error) {

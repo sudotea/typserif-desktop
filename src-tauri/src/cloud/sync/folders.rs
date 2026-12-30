@@ -93,6 +93,23 @@ pub fn set_folder_color(
         .map_err(|e| e.to_string())
 }
 
+#[derive(Deserialize, Serialize)]
+pub struct ConvertedFolder {
+    pub id: String,
+    pub name: String,
+    pub folder_kept: bool,
+}
+
+pub fn turn_folder_into_project(server_url: &str, token: &str, folder_id: &str) -> Result<ConvertedFolder, String> {
+    agent()
+        .post(&endpoint(server_url, &format!("/folders/{}/project", folder_id)))
+        .set("Authorization", &format!("Bearer {}", token))
+        .call()
+        .map_err(describe)?
+        .into_json::<ConvertedFolder>()
+        .map_err(|e| e.to_string())
+}
+
 pub fn delete_folder(server_url: &str, token: &str, folder_id: &str) -> Result<(), String> {
     agent()
         .delete(&endpoint(server_url, &format!("/folders/{}", folder_id)))

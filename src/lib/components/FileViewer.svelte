@@ -7,6 +7,7 @@
   import { openLocalFile } from "#lib/ts/file-page.svelte";
   import { openLocalPdf } from "#lib/ts/pdf-page.svelte";
   import { pdfThumbnail } from "#lib/ts/pdf";
+  import { dialogs } from "#lib/ts/page/dialogs.svelte";
   import { localActions } from "#lib/ts/local-actions";
   import * as api from "#lib/ts/api";
   import { loadInParallel } from "#lib/ts/load-in-parallel";
@@ -169,6 +170,7 @@
       saveDocument: onsavetocloud,
       installPackage: oninstallpackage,
       openGit: ongit,
+      turnIntoProject: (entry: BrowseEntry) => (dialogs.current = { kind: "turn-into-project", entry }),
       rename: onrename,
       editTags: (entry: BrowseEntry) => (tagTarget = { kind: entry.kind, id: entry.path, name: entry.name }),
       remove: ondelete,

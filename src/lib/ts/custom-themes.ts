@@ -2,20 +2,48 @@ import { invoke } from "@tauri-apps/api/core";
 import { readableTextOn } from "./colors";
 import type { ThemeColors } from "./editor-theme";
 
-type Mode = "light" | "dark";
+export type Mode = "light" | "dark";
 
-const paletteKeys = [
-  "surface", "surface_muted", "surface_sunken", "line", "ink", "ink_muted", "accent", "accent_soft", "danger", "success",
-  "editor_background", "editor_text", "cursor", "keyword", "string", "number", "comment", "variable", "function",
+export const appColorFields = [
+  { key: "surface", label: "Surface" },
+  { key: "surface_muted", label: "Background" },
+  { key: "surface_sunken", label: "Sunken" },
+  { key: "line", label: "Borders" },
+  { key: "ink", label: "Text" },
+  { key: "ink_muted", label: "Muted text" },
+  { key: "accent", label: "Accent" },
+  { key: "accent_soft", label: "Soft accent" },
+  { key: "danger", label: "Danger" },
+  { key: "success", label: "Success" },
 ] as const;
 
-type Palette = Record<(typeof paletteKeys)[number], string>;
+export const editorColorFields = [
+  { key: "editor_background", label: "Background" },
+  { key: "editor_text", label: "Text" },
+  { key: "selection", label: "Selection" },
+  { key: "active_line", label: "Active line" },
+  { key: "cursor", label: "Cursor" },
+  { key: "keyword", label: "Keywords" },
+  { key: "string", label: "Strings" },
+  { key: "number", label: "Numbers" },
+  { key: "comment", label: "Comments" },
+  { key: "variable", label: "Variables" },
+  { key: "function", label: "Functions" },
+] as const;
 
-export interface CustomTheme {
-  key: string;
+export type PaletteKey = (typeof appColorFields)[number]["key"] | (typeof editorColorFields)[number]["key"];
+export const paletteKeys: PaletteKey[] = [...appColorFields, ...editorColorFields].map((field) => field.key);
+
+export type Palette = Record<PaletteKey, string>;
+
+export interface ThemeDraft {
   name: string;
   light: Palette;
   dark: Palette;
+}
+
+export interface CustomTheme extends ThemeDraft {
+  key: string;
 }
 
 interface ServerTheme {
@@ -36,10 +64,26 @@ const STORAGE_KEY = "typst-desktop-custom-themes";
 const STYLE_ID = "custom-theme-colors";
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
-let currentThemes: CustomTheme[] = [];
+const SERVER_PREFIXES = ["site:", "personal:"];
+export const DEVICE_PREFIX = "device:";
 
-function readPalette(colors: Record<string, unknown> | undefined): Palette | null {
-  const entries = paletteKeys.map((key) => [key, colors?.[key]] as const);
+let currentThemes: CustomTheme[] = [];
+let personalEnabled = false;
+
+export function normalizeColor(value: string) {
+  const color = value.trim().toLowerCase();
+  if (HEX_COLOR.test(color)) return color;
+  if (/^#[0-9a-f]{3}$/.test(color)) return `#${[...color.slice(1)].map((digit) => digit + digit).join("")}`;
+  return null;
+}
+
+export function cloneDraft({ name, light, dark }: ThemeDraft): ThemeDraft {
+  return { name, light: { ...light }, dark: { ...dark } };
+}
+
+function readPalette(saved: Record<string, unknown> | undefined): Palette | null {
+  const colors: Record<string, unknown> = { selection: saved?.accent_soft, active_line: saved?.surface_muted, ...saved };
+  const entries = paletteKeys.map((key) => [key, colors[key]] as const);
   if (!entries.every(([, color]) => typeof color === "string" && HEX_COLOR.test(color))) return null;
   return Object.fromEntries(entries) as Palette;
 }
@@ -52,11 +96,32 @@ function readTheme(key: string, theme: Omit<ServerTheme, "id">): CustomTheme | n
 
 export async function fetchCustomThemes(): Promise<CustomTheme[]> {
   const library = await invoke<ThemeLibrary>("cloud_themes");
+  personalEnabled = library.personal_enabled;
   const personal = library.personal_enabled ? library.personal : [];
   return [
     ...library.site.map((theme) => readTheme(`site:${theme.id}`, theme)),
     ...personal.map((theme) => readTheme(`personal:${theme.id}`, theme)),
+    ...deviceThemes(),
   ].filter((theme) => theme !== null);
+}
+
+export const personalThemesAllowed = () => personalEnabled;
+
+export function deviceThemes(): CustomTheme[] {
+  return currentThemes.filter((theme) => theme.key.startsWith(DEVICE_PREFIX));
+}
+
+export function saveDeviceTheme(draft: ThemeDraft, key = `${DEVICE_PREFIX}${crypto.randomUUID()}`): CustomTheme {
+  const others = currentThemes.filter((theme) => theme.key !== key);
+  const isTaken = others.some((theme) => theme.key.startsWith(DEVICE_PREFIX) && theme.name.toLowerCase() === draft.name.toLowerCase());
+  if (isTaken) throw new Error("You already have a theme with this name.");
+  const theme = { ...cloneDraft(draft), key };
+  storeCustomThemes([...others, theme]);
+  return theme;
+}
+
+export function removeDeviceTheme(key: string) {
+  storeCustomThemes(currentThemes.filter((theme) => theme.key !== key));
 }
 
 export function storedCustomThemes(): CustomTheme[] {
@@ -77,7 +142,7 @@ export function storeCustomThemes(themes: CustomTheme[]) {
 }
 
 export function isCustomTheme(key: string) {
-  return key.startsWith("site:") || key.startsWith("personal:");
+  return [...SERVER_PREFIXES, DEVICE_PREFIX].some((prefix) => key.startsWith(prefix));
 }
 
 function findPalette(key: string, mode: Mode) {

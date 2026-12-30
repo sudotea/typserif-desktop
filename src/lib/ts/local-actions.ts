@@ -11,6 +11,7 @@ export interface LocalHandlers {
   saveDocument: (entry: BrowseEntry) => void;
   installPackage: (entry: BrowseEntry) => void;
   openGit: (entry: BrowseEntry) => void;
+  turnIntoProject: (entry: BrowseEntry) => void;
   rename: (entry: BrowseEntry) => void;
   editTags: (entry: BrowseEntry) => void;
   remove: (entry: BrowseEntry) => void;
@@ -52,6 +53,9 @@ export function localActions(entry: BrowseEntry, handlers: LocalHandlers): MenuA
       { label: "Install as @local package", icon: "mdi:package-variant-closed", color: "text-indigo-500", run: () => handlers.installPackage(entry) },
       { label: "Git sync", icon: "mdi:git", color: "text-orange-500", run: () => handlers.openGit(entry) },
     );
+  }
+  if (entry.kind === "folder") {
+    actions.push({ label: "Turn into a project", icon: "mdi:folder-star", color: "text-indigo-500", run: () => handlers.turnIntoProject(entry) });
   }
   actions.push(
     { label: "Tags", icon: "mdi:tag-multiple-outline", color: "text-pink-500", run: () => handlers.editTags(entry) },

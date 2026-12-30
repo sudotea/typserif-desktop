@@ -55,6 +55,9 @@ export const importZipProject = (parent: string, source: string) =>
 export const renameEntry = (path: string, newName: string) =>
   invoke<string>("rename_entry", { path, newName });
 
+export const turnFolderIntoProject = (path: string) =>
+  invoke<void>("turn_folder_into_project", { path });
+
 export const deleteEntry = (path: string) =>
   invoke<void>("delete_entry", { path });
 

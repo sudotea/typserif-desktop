@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -60,7 +60,7 @@ fn require_link(store: &Store, path: &str) -> Result<GitLink, String> {
         .ok_or_else(|| "This project is not linked to a Git repository".to_string())
 }
 
-fn clean_name(name: &str) -> Result<String, String> {
+pub fn clean_name(name: &str) -> Result<String, String> {
     let name = name.trim();
     let has_bad_character = name.chars().any(|character| matches!(character, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'));
     if name.is_empty() || name.chars().count() > MAX_NAME_LENGTH || has_bad_character {
@@ -69,7 +69,7 @@ fn clean_name(name: &str) -> Result<String, String> {
     Ok(name.to_string())
 }
 
-fn link_and_import(store: &Store, project_dir: &std::path::Path, link: &GitLink, context: &GitContext, replace_project_files: bool) -> Result<(), String> {
+fn link_and_import(store: &Store, project_dir: &Path, link: &GitLink, context: &GitContext, replace_project_files: bool) -> Result<(), String> {
     let repo = link.remote(context);
     let local = local_files::load(project_dir, &link.rules())?;
     let (preview, entries) = preview_import(&local, link, &repo, replace_project_files)?;
@@ -233,6 +233,23 @@ pub fn git_preview_import(app: AppHandle, store: State<'_, Store>, request: Link
     Ok(preview)
 }
 
+pub fn import_repository(app: &AppHandle, store: &Store, path: &str, directory: &Path, request: &LinkRequest) -> Result<(), String> {
+    let context = GitContext::load(app, store)?;
+    let link = link_from_request(path, request, &context)?;
+    let _lock = lock_project(path)?;
+
+    std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
+    let created = workspace::ensure_project_marker(directory)
+        .and_then(|_| store.save_meta(path, &ProjectMeta::default()))
+        .and_then(|_| link_and_import(store, directory, &link, &context, true));
+    if let Err(error) = created {
+        let _ = std::fs::remove_dir_all(directory);
+        let _ = store.forget_project(path);
+        return Err(error);
+    }
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn git_import_project(app: AppHandle, store: State<'_, Store>, parent: String, name: String, request: LinkRequest) -> Result<String, String> {
     let name = clean_name(&name)?;
@@ -241,18 +258,6 @@ pub fn git_import_project(app: AppHandle, store: State<'_, Store>, parent: Strin
     if directory.exists() {
         return Err(format!("'{name}' already exists"));
     }
-    let context = GitContext::load(&app, &store)?;
-    let link = link_from_request(&path, &request, &context)?;
-    let _lock = lock_project(&path)?;
-
-    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let created = workspace::ensure_project_marker(&directory)
-        .and_then(|_| store.save_meta(&path, &ProjectMeta::default()))
-        .and_then(|_| link_and_import(&store, &directory, &link, &context, true));
-    if let Err(error) = created {
-        let _ = std::fs::remove_dir_all(&directory);
-        let _ = store.forget_project(&path);
-        return Err(error);
-    }
+    import_repository(&app, &store, &path, &directory, &request)?;
     Ok(path)
 }

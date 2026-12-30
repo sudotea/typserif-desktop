@@ -1,7 +1,9 @@
 import type { CreateOption } from "#lib/ts/menu-actions";
 import type { DocumentLanguage } from "#lib/ts/document-language";
-import { app, confirmServerHas, setError } from "#lib/ts/state.svelte";
+import { confirmServerHas, setError } from "#lib/ts/state.svelte";
 import { dialogs, type Dialog } from "./dialogs.svelte";
+import { uploadCloudFiles } from "./cloud-actions";
+import { convertCloudDocuments, importCloudZip, openTemplates } from "./cloud-imports";
 import { convertDocuments, importZip } from "./entry-actions";
 import { importFiles } from "./target-actions";
 
@@ -55,44 +57,63 @@ const folderItem = (kind: "new-folder" | "new-cloud-folder"): CreateOption => ({
   run: () => openDialog({ kind }),
 });
 
+const markdownItem = (cloud: boolean): CreateOption => ({
+  label: "Markdown file",
+  description: "Notes or a README with a live preview",
+  icon: "mdi:language-markdown",
+  color: "text-emerald-500",
+  run: () => openDialog({ kind: "new-markdown", cloud }),
+});
+
+const templateItem = (destination: "local" | "cloud"): CreateOption => ({
+  label: "From template",
+  description: "Start from a Typst Universe template",
+  icon: "mdi:view-grid-plus-outline",
+  color: "text-sky-500",
+  run: () => openTemplates(destination),
+});
+
 export function localCreateItems(): CreateOption[] {
   return [
     documentItem("new-document"),
     latexItem("new-document"),
     projectItem("new-project"),
     drawingItem(false),
-    {
-      label: "Markdown file",
-      description: "Notes or a README with a live preview",
-      icon: "mdi:language-markdown",
-      color: "text-emerald-500",
-      run: () => openDialog({ kind: "new-markdown" }),
-    },
-    {
-      label: "From template",
-      description: "Start from a Typst Universe template",
-      icon: "mdi:view-grid-plus-outline",
-      color: "text-sky-500",
-      run: () => (app.scope = "templates"),
-    },
+    markdownItem(false),
+    templateItem("local"),
     folderItem("new-folder"),
   ];
 }
 
-export function localImportItems(): CreateOption[] {
+interface ImportActions {
+  cloud: boolean;
+  files: () => void;
+  convert: () => void;
+  zip: () => void;
+}
+
+function importItems({ cloud, files, convert, zip }: ImportActions): CreateOption[] {
   return [
-    { label: "Files", description: "PDF, CSV, Excel, LaTeX, images and any other", icon: "mdi:file-upload-outline", color: "text-emerald-500", run: () => importFiles() },
-    { label: "Convert to Typst", description: ".docx, .tex, .md, .html", icon: "mdi:file-import", color: "text-purple-500", run: convertDocuments },
+    { label: "Files", description: "PDF, CSV, Excel, LaTeX, images and any other", icon: "mdi:file-upload-outline", color: "text-emerald-500", run: files },
+    { label: "Convert to Typst", description: ".docx, .tex, .md, .html", icon: "mdi:file-import", color: "text-purple-500", run: convert },
     {
       label: "Word, Google Docs or Notion",
       description: "as a project with pictures",
       icon: "mdi:file-word-outline",
       color: "text-blue-500",
-      run: () => openDialog({ kind: "import-document" }),
+      run: () => openDialog({ kind: "import-document", cloud }),
     },
-    { label: "ZIP archive", description: "as a project", icon: "mdi:folder-zip-outline", color: "text-amber-500", run: importZip },
-    { label: "Git repository", description: "GitHub, GitLab, Git", icon: "mdi:git", color: "text-orange-500", run: () => openDialog({ kind: "import-git" }) },
+    { label: "ZIP archive", description: "as a project", icon: "mdi:folder-zip-outline", color: "text-amber-500", run: zip },
+    { label: "Git repository", description: "GitHub, GitLab, Git", icon: "mdi:git", color: "text-orange-500", run: () => openDialog({ kind: "import-git", cloud }) },
   ];
+}
+
+export function localImportItems() {
+  return importItems({ cloud: false, files: () => importFiles(), convert: convertDocuments, zip: importZip });
+}
+
+export function cloudImportItems() {
+  return importItems({ cloud: true, files: uploadCloudFiles, convert: convertCloudDocuments, zip: importCloudZip });
 }
 
 export function cloudCreateItems(): CreateOption[] {
@@ -101,6 +122,8 @@ export function cloudCreateItems(): CreateOption[] {
     latexItem("new-cloud-document"),
     projectItem("new-cloud-project"),
     drawingItem(true),
+    markdownItem(true),
+    templateItem("cloud"),
     folderItem("new-cloud-folder"),
   ];
 }

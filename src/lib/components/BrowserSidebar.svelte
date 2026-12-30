@@ -5,6 +5,7 @@
   import * as api from "#lib/ts/api";
   import { openCloudSpace } from "#lib/ts/cloud-spaces";
   import { cloudStars } from "#lib/ts/cloud-stars.svelte";
+  import { openTemplatesHere } from "#lib/ts/page/cloud-imports";
   import { library } from "#lib/ts/library.svelte";
   import { app, browseTo } from "#lib/ts/state.svelte";
   import AccountMenu from "./sidebar/AccountMenu.svelte";
@@ -76,7 +77,7 @@
     {collapsed ? 'w-12' : 'w-56'}"
 >
   <div class={collapsed ? "p-1.5" : "px-2 pb-1 pt-2"}>
-    <button class="btn btn-primary h-8 w-full text-[13px] {collapsed ? 'px-0' : ''}" title="New document or project" aria-label="New" onclick={() => (app.scope = "templates")}>
+    <button class="btn btn-primary h-8 w-full text-[13px] {collapsed ? 'px-0' : ''}" title="New document or project" aria-label="New" onclick={openTemplatesHere}>
       <Icon icon="ph:plus" class="text-base" />
       {#if !collapsed}New{/if}
     </button>

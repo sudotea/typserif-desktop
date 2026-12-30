@@ -40,7 +40,7 @@
     setError,
   } from "#lib/ts/state.svelte";
   import { driveSearch } from "#lib/ts/drive-search.svelte";
-  import { cloudCreateItems } from "#lib/ts/page/create-items";
+  import { cloudCreateItems, cloudImportItems } from "#lib/ts/page/create-items";
   import { openCloudDrawing } from "#lib/ts/drawing/open.svelte";
   import { teamIcon } from "#lib/ts/team-icons";
   import type { CloudItem } from "#lib/ts/cloud-items";
@@ -142,6 +142,7 @@
     deleteProject: (projectId) => ondeleteproject(projectId),
     publishProject: (projectId, name) => onpublishproject(projectId, name),
     renameFolder: (folder) => onrenamecloudfolder(folder),
+    turnFolderIntoProject: (folder) => (dialogs.current = { kind: "turn-cloud-folder-into-project", folder }),
     deleteFolder: (folder) => ondeletecloudfolder(folder),
     setFolderColor: (folder, color) => changeFolderColor(folder.id, color),
     downloadFile: (fileId, name) => ondownloadfile(fileId, name),
@@ -176,7 +177,8 @@
         ],
   );
 
-  const createItems = $derived(cloudCreateItems());
+  const createItems = cloudCreateItems();
+  const importItems = cloudImportItems();
 
   const searchingDrive = $derived(driveSearch.active && driveSearch.documentText === null && !inShared && app.account !== null);
   const shown = $derived(
@@ -349,7 +351,7 @@
       dropTarget={itemDrag.target}
       uploadLabel="Upload"
       {createItems}
-      importItems={[]}
+      {importItems}
       {controls}
       onnavigate={navigate}
       onupload={onuploadfile}

@@ -2,7 +2,8 @@
   import Icon from "@iconify/svelte";
   import TemplateBrowser from "./TemplateBrowser.svelte";
   import TemplateCreateModal from "./TemplateCreateModal.svelte";
-  import { app } from "#lib/ts/state.svelte";
+  import { activeCloudSpace } from "#lib/ts/cloud-spaces";
+  import { app, cloudBreadcrumbs } from "#lib/ts/state.svelte";
   import type { CreatedKind, TemplateAuthor, UniverseTemplate } from "#lib/ts/templates";
 
   let {
@@ -21,7 +22,11 @@
     return currentDir ? `Workspace/${currentDir}` : "Workspace";
   }
 
-  let destination = $derived(folderLabel(app.currentDir));
+  function cloudFolderLabel() {
+    return [activeCloudSpace()?.name ?? "Typserif", ...cloudBreadcrumbs().map((folder) => folder.name)].join("/");
+  }
+
+  let destination = $derived(app.templateDestination === "cloud" ? cloudFolderLabel() : folderLabel(app.currentDir));
 </script>
 
 <div class="flex h-full flex-col bg-[var(--color-surface-muted)]">

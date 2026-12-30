@@ -35,6 +35,7 @@ export type ColorTheme = string;
 interface AppState {
   view: View;
   scope: Scope;
+  templateDestination: "local" | "cloud";
   settings: Settings | null;
   account: Account | null;
   serverFeatures: string[];
@@ -91,6 +92,7 @@ interface AppState {
 export const app = $state<AppState>({
   view: "files",
   scope: "local",
+  templateDestination: "local",
   settings: null,
   account: null,
   serverFeatures: [],

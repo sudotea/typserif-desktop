@@ -5,7 +5,7 @@ pub mod context;
 mod file_rules;
 mod http;
 mod import;
-mod link_request;
+pub mod link_request;
 mod local_files;
 mod locks;
 mod programs;

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { ThemeDraft } from "../custom-themes";
 
 export interface CloudStars {
   documents: { id: string; title: string }[];
@@ -31,6 +32,12 @@ export interface CloudTextMatch {
 
 export const cloudSearchText = (query: string, sharedOnly: boolean) =>
   invoke<CloudTextMatch[]>("cloud_search_text", { query, sharedOnly });
+
+export const cloudCreateTheme = (theme: ThemeDraft) => invoke<{ id: string }>("cloud_create_theme", { theme });
+
+export const cloudUpdateTheme = (id: string, theme: ThemeDraft) => invoke<void>("cloud_update_theme", { id, theme });
+
+export const cloudDeleteTheme = (id: string) => invoke<void>("cloud_delete_theme", { id });
 
 export const cloudStars = () => invoke<CloudStars>("cloud_stars");
 

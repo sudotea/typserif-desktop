@@ -101,6 +101,7 @@
   import { openRequestedFile, pdfPage } from "#lib/ts/pdf-page.svelte";
   import { openCloudFile, uploadCloudFiles } from "#lib/ts/page/cloud-actions";
   import { requestCloudDelete } from "#lib/ts/page/cloud-delete";
+  import { openTemplates } from "#lib/ts/page/cloud-imports";
   import { createTemplateEntry, openGit } from "#lib/ts/page/entry-actions";
   import { exportAs } from "#lib/ts/page/export-actions";
   import { onAppMenu, onOpenedFiles } from "#lib/ts/app-events";
@@ -364,7 +365,7 @@
         {#if app.scope === "local"}
           <FileViewer
             onnewproject={() => (dialogs.current = { kind: "new-project" })}
-            onnewfromtemplate={() => (app.scope = "templates")}
+            onnewfromtemplate={() => openTemplates("local")}
             oninstallpackage={(entry) => (dialogs.current = { kind: "install-local-package", entry })}
             ongit={(entry) => (dialogs.current = { kind: "git", path: entry.path })}
             onnewdocument={() => (dialogs.current = { kind: "new-document" })}

@@ -9,9 +9,9 @@
   import DocumentImportModal from "#lib/components/DocumentImportModal.svelte";
   import { createDrawing } from "#lib/ts/page/drawing-actions";
   import { close, dialogs } from "#lib/ts/page/dialogs.svelte";
-  import { app } from "#lib/ts/state.svelte";
   import { languageLabel, sourceExtension } from "#lib/ts/document-language";
   import { linkEntry, saveDocumentToCloud } from "#lib/ts/page/cloud-actions";
+  import { createCloudMarkdown, importCloudDocument, importCloudRepository } from "#lib/ts/page/cloud-imports";
   import {
     createDocument,
     createFolder,
@@ -20,8 +20,9 @@
     deleteEntry,
     gitChanged,
     importDocument,
-    openImportedProject,
+    importRepository,
     renameEntry,
+    turnFolderIntoProject,
   } from "#lib/ts/page/entry-actions";
 
   const dialog = $derived(dialogs.current);
@@ -53,7 +54,7 @@
     <DrawingTemplatePicker bind:template={drawingTemplate} />
   </PromptModal>
 {:else if dialog.kind === "import-document"}
-  <DocumentImportModal onimport={importDocument} onclose={close} />
+  <DocumentImportModal onimport={dialog.cloud ? importCloudDocument : importDocument} onclose={close} />
 {:else if dialog.kind === "install-local-package"}
   {const target = $derived(dialog)}
   <LocalPackageModal path={target.entry.path} onclose={close} />
@@ -61,7 +62,7 @@
   {const target = $derived(dialog)}
   <GitModal path={target.path} onchanged={() => gitChanged(target.path)} onclose={close} />
 {:else if dialog.kind === "import-git"}
-  <GitImportModal parent={app.currentDir} onimported={openImportedProject} onclose={close} />
+  <GitImportModal cloud={dialog.cloud} onimport={dialog.cloud ? importCloudRepository : importRepository} onclose={close} />
 {:else if dialog.kind === "new-folder"}
   <PromptModal
     title="New folder"
@@ -83,13 +84,14 @@
     <LanguagePicker bind:language={dialogs.createLanguage} />
   </PromptModal>
 {:else if dialog.kind === "new-markdown"}
+  {const cloud = $derived(dialog.cloud)}
   <PromptModal
-    title="New Markdown file"
+    title={cloud ? "New cloud Markdown file" : "New Markdown file"}
     label="File name"
     icon="mdi:language-markdown"
     placeholder="notes"
     suffix=".md"
-    onsubmit={createMarkdownFile}
+    onsubmit={cloud ? createCloudMarkdown : createMarkdownFile}
     onclose={close}
   />
 {:else if dialog.kind === "rename-entry"}
@@ -108,6 +110,15 @@
     title="Delete"
     message="'{target.entry.name}' will be permanently removed from this device."
     onconfirm={() => deleteEntry(target.entry)}
+    onclose={close}
+  />
+{:else if dialog.kind === "turn-into-project"}
+  {const target = $derived(dialog)}
+  <ConfirmModal
+    title="Turn into a project"
+    message="'{target.entry.name}' becomes a project with everything inside it. Documents in it stop syncing on their own; their cloud copies are kept."
+    confirmLabel="Turn into a project"
+    onconfirm={() => turnFolderIntoProject(target.entry)}
     onclose={close}
   />
 {:else if dialog.kind === "link-entry"}

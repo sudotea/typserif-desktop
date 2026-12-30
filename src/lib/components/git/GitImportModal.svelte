@@ -1,15 +1,15 @@
 <script lang="ts">
   import Modal from "../Modal.svelte";
   import GitLinkForm from "./GitLinkForm.svelte";
-  import { importGitProject, previewGitImport, repositoryName, type GitLinkRequest } from "#lib/ts/git";
+  import { previewGitImport, repositoryName, type GitLinkRequest } from "#lib/ts/git";
 
   let {
-    parent,
-    onimported,
+    cloud,
+    onimport,
     onclose,
   }: {
-    parent: string;
-    onimported: (path: string) => void;
+    cloud: boolean;
+    onimport: (name: string, request: GitLinkRequest) => Promise<void>;
     onclose: () => void;
   } = $props();
 
@@ -22,14 +22,18 @@
     if (!nameEdited) projectName = suggested;
   });
 
-  async function importProject(request: GitLinkRequest) {
-    onimported(await importGitProject(parent, projectName.trim(), request));
-  }
+  const importProject = (request: GitLinkRequest) => onimport(projectName.trim(), request);
+
+  const intro = $derived(
+    cloud
+      ? "Copies a folder of a Git repository into a new cloud project. It is not linked to the repository."
+      : "Create a project from a folder in a Git repository and keep it in sync.",
+  );
 </script>
 
 <Modal title="Import from Git" icon="ph:git-branch" width="max-w-[620px]" {onclose}>
   <GitLinkForm
-    intro="Create a project from a folder in a Git repository and keep it in sync. Only document sources, bibliographies, images and fonts are copied. Everything else stays in the repository untouched, so large repositories are fine."
+    {intro}
     submitLabel="Import project"
     showReplaceOption={false}
     ready={projectName.trim().length > 0}

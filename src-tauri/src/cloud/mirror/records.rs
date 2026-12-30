@@ -141,6 +141,16 @@ pub fn forget_inside(store: &Store, path: &str) -> Result<(), String> {
     })
 }
 
+pub fn holds_records(store: &Store, folder: &str) -> Result<bool, String> {
+    store.with(|connection| {
+        connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM mirror_items WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/')",
+            params![folder],
+            |row| row.get(0),
+        )
+    })
+}
+
 pub fn has_other_owner(store: &Store, path: &str) -> Result<bool, String> {
     store.with(|connection| {
         connection.query_row(

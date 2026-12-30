@@ -5,6 +5,7 @@ pub mod opened_files;
 pub mod quick_capture;
 pub mod settings;
 pub mod sidecar;
+pub mod theme_file;
 pub mod tray;
 pub mod updates;
 pub mod window_access;

@@ -96,6 +96,20 @@ fn import_notion(directory: &Path, source: &Path) -> Result<String, String> {
     Ok(converted.remove(0))
 }
 
+pub fn convert_project(source: &str, directory: &Path, language: Option<&str>) -> Result<String, String> {
+    let is_notion = source.to_lowercase().ends_with(".zip");
+    let is_word = source.to_lowercase().ends_with(".docx");
+    if !is_notion && !is_word {
+        return Err("Choose a Word file (.docx) or a Notion export (.zip)".to_string());
+    }
+    std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
+    if is_notion {
+        import_notion(directory, Path::new(source))
+    } else {
+        import_word(directory, source, language == Some("latex"))
+    }
+}
+
 #[tauri::command(async)]
 pub fn import_document_project(
     app: AppHandle,
@@ -104,22 +118,13 @@ pub fn import_document_project(
     source: String,
     language: Option<String>,
 ) -> Result<String, String> {
-    let source_path = Path::new(&source);
-    let name = project_name(source_path);
+    let name = project_name(Path::new(&source));
     let path = join_path(&parent, &name);
     let directory = workspace::workspace_path(&app, &store, &path)?;
     if directory.exists() {
         return Err(format!("'{name}' already exists"));
     }
-    let is_notion = source.to_lowercase().ends_with(".zip");
-    let is_word = source.to_lowercase().ends_with(".docx");
-    if !is_notion && !is_word {
-        return Err("Choose a Word file (.docx) or a Notion export (.zip)".to_string());
-    }
-
-    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let latex = !is_notion && language.as_deref() == Some("latex");
-    let created = if is_notion { import_notion(&directory, source_path) } else { import_word(&directory, &source, latex) }
+    let created = convert_project(&source, &directory, language.as_deref())
         .and_then(|entrypoint| store.save_meta(&path, &ProjectMeta { entrypoint, ..Default::default() }));
     if let Err(error) = created {
         let _ = std::fs::remove_dir_all(&directory);

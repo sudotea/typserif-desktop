@@ -46,6 +46,10 @@ pub fn of_other_accounts(app: &AppHandle, store: &Store, settings: &Settings, ac
     others
 }
 
+pub fn of_every_account(app: &AppHandle, store: &Store, settings: &Settings) -> Vec<OtherFolder> {
+    of_other_accounts(app, store, settings, "")
+}
+
 fn locations(app: &AppHandle, store: &Store, folders: &SyncFolders) -> Result<Vec<PathBuf>, String> {
     let Some(folder) = &folders.folder else { return Ok(Vec::new()) };
     let main = real_path(&real_path(&workspace_root(app, store)?).join(folder));

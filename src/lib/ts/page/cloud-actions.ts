@@ -2,6 +2,7 @@ import { close, dialogs, guard } from "#lib/ts/page/dialogs.svelte";
 import {
   app,
   browseTo,
+  confirmServerHas,
   downloadCloudFile,
   openFile,
   refreshCloud,
@@ -89,6 +90,14 @@ export const deleteCloudFolder = (folder: CloudFolder) =>
   guard(async () => {
     await api.cloudDeleteFolder(folder.id);
     await refreshCloud();
+  });
+
+export const turnCloudFolderIntoProject = (folder: CloudFolder) =>
+  guard(async () => {
+    if (!(await confirmServerHas("folder-projects"))) throw new Error("Update your Typserif server to turn folders into projects");
+    const project = await api.cloudTurnFolderIntoProject(folder.id);
+    await refreshCloud();
+    setStatus(`'${project.name}' is now a project${project.folder_kept ? ". The folder was kept" : ""}`);
   });
 
 export const deleteCloudProject = (id: string) =>

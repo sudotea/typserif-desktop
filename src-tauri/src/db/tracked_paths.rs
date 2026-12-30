@@ -46,6 +46,10 @@ impl Store {
         })
     }
 
+    pub fn unlink_documents_inside(&self, folder: &str) -> Result<(), String> {
+        self.with(|connection| connection.execute("DELETE FROM document_links WHERE substr(path, 1, length(?1) + 1) = ?1 || '/'", params![folder])).map(|_| ())
+    }
+
     pub fn unlink_tracked_paths(&self, path: &str) -> Result<(), String> {
         const UNLINKS: [&str; 3] = [
             "UPDATE projects SET cloud_project_id = NULL, last_synced_at = NULL, account_key = NULL WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",

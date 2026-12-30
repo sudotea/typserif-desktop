@@ -12,7 +12,9 @@ import {
 import * as api from "#lib/ts/api";
 import type { BrowseEntry } from "#lib/ts/api";
 import { pickFiles } from "#lib/ts/import";
+import { importGitProject, type GitLinkRequest } from "#lib/ts/git";
 import type { DocumentLanguage } from "#lib/ts/document-language";
+import { createCloudTemplateItem } from "./cloud-imports";
 import { createFromTemplate, type CreatedKind, type TemplateAuthor, type UniverseTemplate } from "#lib/ts/templates";
 
 export const createProject = (name: string) =>
@@ -23,6 +25,7 @@ export const createProject = (name: string) =>
   });
 
 export async function createTemplateEntry(template: UniverseTemplate, title: string, authors: TemplateAuthor[], kind?: CreatedKind) {
+  if (app.templateDestination === "cloud") return createCloudTemplateItem(template, title, authors, kind);
   const created = await createFromTemplate(template, title, app.currentDir, authors, kind);
   app.scope = "local";
   await refreshEntries();
@@ -43,7 +46,8 @@ export async function gitChanged(path: string) {
   else await refreshEntries();
 }
 
-export async function openImportedProject(path: string) {
+export async function importRepository(name: string, request: GitLinkRequest) {
+  const path = await importGitProject(app.currentDir, name, request);
   close();
   await refreshEntries();
   await openTarget(path);
@@ -73,6 +77,14 @@ export const renameEntry = (entry: BrowseEntry, name: string) =>
   guard(async () => {
     library.moved(entry.path, await api.renameEntry(entry.path, name));
     await refreshEntries();
+  });
+
+export const turnFolderIntoProject = (entry: BrowseEntry) =>
+  guard(async () => {
+    await api.turnFolderIntoProject(entry.path);
+    library.removed(entry.path);
+    await refreshEntries();
+    setStatus(`'${entry.name}' is now a project`);
   });
 
 export const deleteEntry = (entry: BrowseEntry) =>

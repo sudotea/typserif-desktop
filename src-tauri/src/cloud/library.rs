@@ -163,6 +163,22 @@ pub fn cloud_themes(app: AppHandle, store: State<'_, Store>) -> Result<Value, St
     send(&app, &store, "GET", "/themes")?.into_json().map_err(|_| SERVER_TOO_OLD.to_string())
 }
 
+#[tauri::command(async)]
+pub fn cloud_create_theme(app: AppHandle, store: State<'_, Store>, theme: Value) -> Result<Value, String> {
+    request(&app, &store, "POST", "/themes")?.send_json(theme).map_err(describe)?.into_json().map_err(|_| SERVER_TOO_OLD.to_string())
+}
+
+#[tauri::command(async)]
+pub fn cloud_update_theme(app: AppHandle, store: State<'_, Store>, id: String, theme: Value) -> Result<(), String> {
+    let path = format!("/themes/{}", checked_id(&id)?);
+    request(&app, &store, "PUT", &path)?.send_json(theme).map_err(describe).map(|_| ())
+}
+
+#[tauri::command(async)]
+pub fn cloud_delete_theme(app: AppHandle, store: State<'_, Store>, id: String) -> Result<(), String> {
+    send(&app, &store, "DELETE", &format!("/themes/{}", checked_id(&id)?)).map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::is_safe_id;

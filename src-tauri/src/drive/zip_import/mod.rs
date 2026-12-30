@@ -16,7 +16,7 @@ const MANIFEST: &str = "typst.toml";
 const MAIN_FILES: [&str; 2] = ["main.typ", "main.tex"];
 const FORBIDDEN_CHARACTERS: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
 
-fn project_name(source: &Path) -> String {
+pub fn project_name(source: &Path) -> String {
     let stem = source.file_stem().and_then(|stem| stem.to_str()).unwrap_or_default();
     let name = stem.replace(FORBIDDEN_CHARACTERS, "-");
     let name = name.trim().trim_matches('.');
@@ -50,6 +50,23 @@ fn choose_entrypoint(files: &[ArchiveFile]) -> Option<String> {
         .cloned()
 }
 
+pub fn folder_entrypoint(directory: &Path) -> Result<Option<String>, String> {
+    let read = |path: String| {
+        let data = if path == MANIFEST { std::fs::read(directory.join(&path)).unwrap_or_default() } else { Vec::new() };
+        ArchiveFile { path, data }
+    };
+    let files: Vec<ArchiveFile> = workspace::collect_files(directory)?.into_iter().map(read).collect();
+    Ok(choose_entrypoint(&files))
+}
+
+pub fn unpack_project(source: &Path, directory: &Path) -> Result<String, String> {
+    let files = archive::unpack(source)?;
+    let entrypoint = choose_entrypoint(&files).ok_or("The archive has no Typst or LaTeX files")?;
+    std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
+    write_files(directory, &files)?;
+    Ok(entrypoint)
+}
+
 fn write_files(directory: &Path, files: &[ArchiveFile]) -> Result<(), String> {
     for file in files {
         let destination = workspace::project_file_path(directory, &file.path)?;
@@ -71,12 +88,8 @@ pub fn import_zip_project(app: AppHandle, store: State<'_, Store>, parent: Strin
         return Err(format!("'{name}' already exists"));
     }
 
-    let files = archive::unpack(source)?;
-    let entrypoint = choose_entrypoint(&files).ok_or("The archive has no Typst or LaTeX files")?;
-
-    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let created = write_files(&directory, &files)
-        .and_then(|_| store.save_meta(&path, &ProjectMeta { entrypoint, ..Default::default() }));
+    let created = unpack_project(source, &directory)
+        .and_then(|entrypoint| store.save_meta(&path, &ProjectMeta { entrypoint, ..Default::default() }));
     if let Err(error) = created {
         let _ = std::fs::remove_dir_all(&directory);
         return Err(error);

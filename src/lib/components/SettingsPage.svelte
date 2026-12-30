@@ -110,11 +110,11 @@
 
   <div class="flex min-w-0 flex-1 flex-col">
     <div class="scroll-thin min-h-0 flex-1 overflow-y-auto px-8 py-8">
-      <div class="mx-auto w-full max-w-4xl">
+      <div class="w-full">
         {#if section === "files"}
           <FilesSection {general} {fieldClass} />
         {:else if section === "appearance"}
-          <AppearanceSection {fieldClass} />
+          <AppearanceSection />
         {:else if section === "editor"}
           <EditorSection {fieldClass} />
         {:else if section === "accessibility"}
